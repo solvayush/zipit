@@ -189,6 +189,25 @@ function LoadingBlock({ label }: { label: string }) {
   return <div className="loading-block" role="status">{label}<span aria-hidden="true">...</span></div>;
 }
 
+function AggregateReceipt({ label, strikes, tone }: { label: string; strikes: number; tone: "weekly" | "all-time" }) {
+  return (
+    <aside className={`aggregate-receipt ${tone}`} aria-label={`${label}: ${formatRupees(fineForStrikes(strikes))}`}>
+      <div className="receipt-copy">
+        <span>THE GROUP RECEIPT</span>
+        <h3>{label}</h3>
+      </div>
+      <div className="receipt-stat">
+        <span>STRIKES</span>
+        <strong>{strikes}</strong>
+      </div>
+      <div className="receipt-stat receipt-amount">
+        <span>FINE TOTAL</span>
+        <strong>{formatRupees(fineForStrikes(strikes))}</strong>
+      </div>
+    </aside>
+  );
+}
+
 export function ChallengeDashboard({
   users,
   today,
@@ -225,6 +244,8 @@ export function ChallengeDashboard({
   const reporter = session.user?.id ?? null;
   const dailyStrikeTotal = daily.counts.reduce((total, item) => total + item.count, 0);
   const dailyFineTotal = fineForStrikes(dailyStrikeTotal);
+  const weeklyStrikeTotal = week?.users.reduce((total, item) => total + item.total, 0) ?? 0;
+  const allTimeStrikeTotal = summary?.users.reduce((total, item) => total + item.total, 0) ?? 0;
   const fridayActionsOpen = canLogStrikeOnDate(selectedDate, today);
   const nextFriday = nextChallengeFriday(today);
   const fridayStatus = fridayActionsOpen
@@ -653,8 +674,10 @@ export function ChallengeDashboard({
           </div>
           {loading && !week ? <LoadingBlock label="COUNTING THE DAMAGE" /> : null}
           {week ? (
-            <div className="week-table-wrap">
-              <table className="week-table">
+            <>
+              <AggregateReceipt label="THIS WEEK'S GROUP POT" strikes={weeklyStrikeTotal} tone="weekly" />
+              <div className="week-table-wrap">
+                <table className="week-table">
                 <thead>
                   <tr>
                     <th>NAME</th>
@@ -686,8 +709,9 @@ export function ChallengeDashboard({
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+                </table>
+              </div>
+            </>
           ) : null}
         </section>
       ) : null}
@@ -703,6 +727,7 @@ export function ChallengeDashboard({
           {loading && !summary ? <LoadingBlock label="OPENING THE ARCHIVES" /> : null}
           {summary ? (
             <>
+              <AggregateReceipt label="ALL-TIME GROUP POT" strikes={allTimeStrikeTotal} tone="all-time" />
               <p className="summary-note">
                 CLEANEST STREAK = longest run of strike-free days
                 {summary.challenge_start ? ` since ${formatShortDate(summary.challenge_start)}` : ". The clock starts with the first strike"}.

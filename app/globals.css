@@ -207,6 +207,24 @@ h1 {
 .zero-count { opacity: 0.23; }
 .week-total { background: var(--pink); font-size: 1.6rem !important; }
 
+.aggregate-receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  margin: 0 0 24px;
+  border: 4px solid var(--ink);
+  box-shadow: var(--shadow);
+  background: var(--blue);
+}
+.aggregate-receipt.all-time { background: var(--lime); }
+.aggregate-receipt > div { padding: 16px 18px; }
+.aggregate-receipt > div + div { border-left: 4px solid var(--ink); }
+.aggregate-receipt span { display: block; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.08em; }
+.receipt-copy { align-self: center; }
+.receipt-copy h3 { margin: 7px 0 0; font: 400 clamp(1.25rem, 4vw, 2.1rem)/1 var(--display); }
+.receipt-stat { min-width: 124px; display: grid; place-content: center; text-align: center; }
+.receipt-stat strong { margin-top: 7px; font: 600 clamp(2rem, 5vw, 3.2rem)/0.9 var(--mono); letter-spacing: -0.07em; }
+.receipt-amount { min-width: 190px; background: var(--ink); color: var(--white); }
+
 .loading-block { border: var(--border); box-shadow: var(--shadow); background: var(--blue); padding: 28px; font: 400 1rem/1.4 var(--display); }
 .summary-note { border: var(--border); background: var(--yellow); padding: 12px; margin: -10px 0 24px; font-size: 0.72rem; font-weight: 600; }
 .summary-grid { display: grid; gap: 20px; }
@@ -338,6 +356,13 @@ footer span { font-size: 0.58rem; text-align: right; }
   .week-heading { align-items: stretch; flex-direction: column; }
   .week-controls { justify-content: flex-end; }
   .week-table { min-width: 720px; }
+  .aggregate-receipt { grid-template-columns: 1fr 1fr; box-shadow: 5px 5px 0 var(--ink); }
+  .aggregate-receipt > div { padding: 14px; }
+  .aggregate-receipt > div + div { border-left: 4px solid var(--ink); }
+  .aggregate-receipt .receipt-copy { grid-column: 1 / -1; border-bottom: 4px solid var(--ink); }
+  .aggregate-receipt .receipt-stat { min-width: 0; }
+  .aggregate-receipt .receipt-stat:nth-child(2) { border-left: 0; }
+  .receipt-amount { min-width: 0; }
 
   .reporter-modal { padding: 18px; }
   .reporter-grid { grid-template-columns: 1fr; gap: 9px; }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "zip-it-shell-v1";
+const CACHE_NAME = "zip-it-shell-v2";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [
   OFFLINE_URL,
@@ -31,7 +31,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (["style", "script", "font", "image"].includes(request.destination)) {
+  if (["style", "script", "font"].includes(request.destination)) {
+    event.respondWith(
+      fetch(request).then((response) => {
+        const copy = response.clone();
+        void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        return response;
+      }).catch(() => caches.match(request)),
+    );
+    return;
+  }
+
+  if (request.destination === "image") {
     event.respondWith(
       caches.match(request).then((cached) => cached || fetch(request).then((response) => {
         const copy = response.clone();

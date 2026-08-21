@@ -131,7 +131,17 @@ h1 {
 .section-heading { margin-bottom: 28px; display: flex; align-items: end; justify-content: space-between; gap: 20px; }
 .section-heading h2 { font: 400 clamp(1.9rem, 6vw, 4rem)/1 var(--display); margin: 0; }
 .date-heading { display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; text-align: center; }
-.square-button { width: 54px; height: 54px; font: 600 1.5rem/1 var(--mono); background: var(--yellow); }
+.square-button {
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font: 600 1.5rem/1 var(--mono);
+  background: var(--yellow);
+  appearance: none;
+}
+.nav-icon { width: 25px; height: 25px; display: block; pointer-events: none; }
 .date-jump { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; font-size: 0.68rem; font-weight: 600; }
 .date-jump input { border: 2px solid var(--ink); background: var(--white); min-height: 34px; padding: 4px 6px; }
 
@@ -260,6 +270,88 @@ footer span { font-size: 0.58rem; text-align: right; }
   0% { transform: scale(0.55) rotate(-7deg); }
   70% { transform: scale(1.16) rotate(2deg); }
   100% { transform: scale(1); }
+}
+
+@media (max-width: 679px) {
+  body { overflow-x: clip; }
+
+  .site-header {
+    min-height: 310px;
+    padding: 24px 16px 26px;
+    grid-template-columns: minmax(0, 1fr) 100px;
+    gap: 14px;
+  }
+  .site-header::after { right: 22%; font-size: 70px; }
+  h1 { margin: 18px 0 16px; font-size: clamp(4rem, 21vw, 5.2rem); }
+  .hero-stamp { width: 94px; height: 150px; box-shadow: 6px 6px 0 var(--ink); font-size: 0.7rem; }
+  .hero-stamp strong { font-size: 1.05rem; }
+
+  .control-deck {
+    padding: 12px 14px 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    justify-content: stretch;
+    align-items: stretch;
+  }
+  .view-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    overflow: visible;
+    padding: 0;
+  }
+  .tab { width: 100%; min-width: 0; padding: 8px 6px; font-size: 0.72rem; }
+  .account-controls { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .identity-button, .notification-button { width: 100%; padding-inline: 10px; }
+
+  .view-section { padding: 24px 14px 48px; }
+  .section-heading { margin-bottom: 24px; gap: 12px; }
+  .section-heading h2 { font-size: clamp(1.55rem, 8vw, 2.35rem); }
+  .date-heading { grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 10px; }
+  .square-button { width: 46px; height: 46px; }
+  .nav-icon { width: 22px; height: 22px; }
+  .date-jump { max-width: 100%; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .date-jump input { width: min(150px, 100%); min-width: 0; }
+
+  .friday-pot { grid-template-columns: minmax(0, 1fr) 108px; margin-bottom: 24px; box-shadow: 5px 5px 0 var(--ink); }
+  .pot-copy { min-width: 0; padding: 14px; }
+  .pot-copy h3 { font-size: clamp(1.15rem, 5.8vw, 1.7rem); }
+  .pot-rule { font-size: 0.62rem; }
+  .pot-total { min-width: 0; padding: 14px 8px; }
+  .pot-total strong { font-size: clamp(2rem, 10vw, 3rem); }
+
+  .score-grid, .summary-grid { gap: 16px; }
+  .score-card { padding: 12px; gap: 12px; grid-template-columns: minmax(0, 1fr) auto; box-shadow: 5px 5px 0 var(--ink); }
+  .score-card.clean::before { inset: -3px 34px auto auto; }
+  .card-person { gap: 10px; }
+  .card-person > div:last-child { min-width: 0; }
+  .avatar { width: 44px; height: 44px; }
+  .card-person h3 { font-size: clamp(1rem, 5vw, 1.3rem); }
+  .count-zone { min-width: 68px; }
+  .strike-count { font-size: clamp(3.1rem, 15vw, 4.4rem); }
+  .card-actions { grid-template-columns: minmax(0, 1fr) minmax(94px, 0.65fr); gap: 8px; }
+  .strike-button, .undo-button { min-width: 0; padding: 8px; }
+  .undo-button { font-size: 0.64rem; }
+
+  .week-heading { align-items: stretch; flex-direction: column; }
+  .week-controls { justify-content: flex-end; }
+  .week-table { min-width: 720px; }
+
+  .reporter-modal { padding: 18px; }
+  .reporter-grid { grid-template-columns: 1fr; gap: 9px; }
+
+  footer { padding: 20px 14px; align-items: flex-start; flex-direction: column; }
+  footer span { text-align: left; }
+}
+
+@media (max-width: 359px) {
+  .site-header { grid-template-columns: minmax(0, 1fr) 82px; gap: 10px; }
+  .hero-stamp { width: 78px; height: 136px; }
+  .friday-pot { grid-template-columns: 1fr; }
+  .pot-total { min-height: 112px; border-left: 0; border-top: 4px solid var(--ink); }
+  .card-actions { grid-template-columns: 1fr; }
 }
 
 @media (min-width: 680px) {

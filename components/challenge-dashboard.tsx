@@ -106,7 +106,13 @@ function personInitials(name: string): string {
 }
 
 function NavIcon({ direction }: { direction: "left" | "right" }) {
-  return <span aria-hidden="true">{direction === "left" ? "←" : "→"}</span>;
+  const path = direction === "left" ? "M19 12H5m6-6-6 6 6 6" : "M5 12h14m-6-6 6 6-6 6";
+
+  return (
+    <svg className="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <path d={path} stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" strokeLinejoin="miter" />
+    </svg>
+  );
 }
 
 function SignInModal({
@@ -637,8 +643,12 @@ export function ChallengeDashboard({
               <h2 id="weekly-title">WEEK OF {formatShortDate(weekStart).toUpperCase()}</h2>
             </div>
             <div className="week-controls">
-              <button className="square-button pressable" onClick={() => changeWeek(addDays(weekStart, -7))} aria-label="Previous week">←</button>
-              <button className="square-button pressable" onClick={() => changeWeek(addDays(weekStart, 7))} disabled={weekStart >= maxWeekStart} aria-label="Next week">→</button>
+              <button className="square-button pressable" onClick={() => changeWeek(addDays(weekStart, -7))} aria-label="Previous week">
+                <NavIcon direction="left" />
+              </button>
+              <button className="square-button pressable" onClick={() => changeWeek(addDays(weekStart, 7))} disabled={weekStart >= maxWeekStart} aria-label="Next week">
+                <NavIcon direction="right" />
+              </button>
             </div>
           </div>
           {loading && !week ? <LoadingBlock label="COUNTING THE DAMAGE" /> : null}

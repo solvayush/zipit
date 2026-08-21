@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { aggregateDay } from "@/lib/aggregate";
@@ -7,7 +7,9 @@ import { requireReporter } from "@/lib/auth";
 import { isDateString, isFutureDate } from "@/lib/dates";
 import { rateLimit } from "@/lib/rate-limit";
 import { appendEvent, createStrikeEvent, readEvents } from "@/lib/events";
-import { isUserId } from "@/lib/users";
+import { canLogStrikeOnDate } from "@/lib/game";
+import { sendTargetPush } from "@/lib/push";
+import { findUser, isUserId } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +64,12 @@ export async function POST(request: NextRequest) {
   if (isFutureDate(parsed.data.date)) {
     return NextResponse.json({ error: "Future dates are not allowed" }, { status: 400 });
   }
+  if (!canLogStrikeOnDate(parsed.data.date)) {
+    return NextResponse.json(
+      { error: "The Friday Fine jar only accepts strikes on the current Friday." },
+      { status: 400 },
+    );
+  }
 
   const event = createStrikeEvent({
     userId: parsed.data.user_id,
@@ -71,6 +79,15 @@ export async function POST(request: NextRequest) {
   });
   try {
     await appendEvent(event);
+    const target = findUser(event.user_id)!;
+    const reporterUser = findUser(reporter.userId)!;
+    after(() => sendTargetPush({
+      targetUserId: target.id,
+      targetName: target.name,
+      reporterName: reporterUser.name,
+      action: "strike",
+      eventId: event.id,
+    }).catch((error) => console.error("Strike saved, but push delivery failed", error)));
     return NextResponse.json({ event }, { status: 201 });
   } catch (error) {
     return apiError(error);

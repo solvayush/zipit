@@ -2,9 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { NotificationControl } from "@/components/notification-control";
 import { authClient } from "@/lib/auth-client";
 import { addDays, mondayOf } from "@/lib/dates";
+import {
+  canLogStrikeOnDate,
+  fineForStrikes,
+  isChallengeFriday,
+  nextChallengeFriday,
+  STRIKE_FINE_RUPEES,
+} from "@/lib/game";
 import type {
+  AuditResponse,
   DailyResponse,
   StrikeEvent,
   SummaryResponse,
@@ -13,7 +22,7 @@ import type {
 import type { ChallengeUser, UserId } from "@/lib/users";
 import { useScoreboardStore } from "@/stores/scoreboard";
 
-type View = "daily" | "weekly" | "all-time";
+type View = "daily" | "weekly" | "all-time" | "audit";
 type PendingAction = { userId: UserId; kind: "add" | "undo" } | null;
 type SessionUser = { id: UserId; name: string };
 type SessionResponse = {
@@ -64,6 +73,27 @@ function formatShortDate(date: string): string {
     day: "numeric",
     month: "short",
   }).format(new Date(`${date}T12:00:00Z`));
+}
+
+function formatAuditTimestamp(value: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+function formatRupees(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+function potMood(strikes: number): string {
+  if (strikes === 0) return "THE JAR IS STARVING.";
+  if (strikes < 5) return "CHAI FUND WARMING UP.";
+  if (strikes < 10) return "SNACK BUDGET UNLOCKED.";
+  return "DINNER IS ON THE DICTIONARY.";
 }
 
 function personInitials(name: string): string {
@@ -169,6 +199,7 @@ export function ChallengeDashboard({
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
   const [week, setWeek] = useState<WeekResponse | null>(null);
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
+  const [audit, setAudit] = useState<AuditResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
   const [session, setSession] = useState<SessionResponse>({
@@ -186,6 +217,24 @@ export function ChallengeDashboard({
   const daily = cachedDay?.data
     ?? (selectedDate === initialData.date ? initialData : initialDaily(users, selectedDate));
   const reporter = session.user?.id ?? null;
+  const dailyStrikeTotal = daily.counts.reduce((total, item) => total + item.count, 0);
+  const dailyFineTotal = fineForStrikes(dailyStrikeTotal);
+  const fridayActionsOpen = canLogStrikeOnDate(selectedDate, today);
+  const nextFriday = nextChallengeFriday(today);
+  const fridayStatus = fridayActionsOpen
+    ? "THE JAR IS OPEN. EVERY SLIP COSTS ₹20 UNTIL MIDNIGHT."
+    : isChallengeFriday(today)
+      ? "THE JAR IS OPEN TODAY — JUMP BACK TO TODAY TO LOG A STRIKE."
+      : `JAR LOCKED. NEXT OPENING: ${formatLongDate(nextFriday).toUpperCase()}.`;
+
+  useEffect(() => {
+    const requestedView = new URLSearchParams(window.location.search).get("tab");
+    if (requestedView !== "audit") return;
+    void Promise.resolve().then(() => {
+      setLoading(true);
+      setView("audit");
+    });
+  }, []);
 
   const fetchDaily = useCallback(async (date: string, resetOrder = false) => {
     try {
@@ -286,6 +335,25 @@ export function ChallengeDashboard({
     return () => { cancelled = true; };
   }, [summary, view]);
 
+  useEffect(() => {
+    if (view !== "audit" || audit) return;
+    let cancelled = false;
+    void getJson<AuditResponse>("/api/strikes/audit")
+      .then((data) => {
+        if (!cancelled) {
+          setAudit(data);
+          setNotice(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setNotice(error instanceof Error ? error.message : "Could not load the audit trail.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [audit, view]);
+
   const reporterName = session.user?.name ?? null;
 
   const orderedDaily = useMemo(() => {
@@ -323,11 +391,16 @@ export function ChallengeDashboard({
     if (nextView === view) return;
     if (nextView === "weekly" && !week) setLoading(true);
     if (nextView === "all-time" && !summary) setLoading(true);
+    if (nextView === "audit" && !audit) setLoading(true);
     setView(nextView);
   }
 
   async function addStrike(userId: UserId) {
     if (pending) return;
+    if (!fridayActionsOpen) {
+      setNotice(fridayStatus);
+      return;
+    }
     if (!reporter) {
       setNotice("Sign in with your approved Google account before reporting a strike.");
       setShowReporterModal(true);
@@ -357,7 +430,8 @@ export function ChallengeDashboard({
       );
       setWeek(null);
       setSummary(null);
-      setNotice("Strike logged. The swear jar heard that one.");
+      setAudit(null);
+      setNotice(`Strike logged. ${formatRupees(STRIKE_FINE_RUPEES)} goes into the Friday Fine jar.`);
     } catch (error) {
       putDay(previous);
       if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
@@ -372,6 +446,10 @@ export function ChallengeDashboard({
 
   async function undoStrike(userId: UserId, eventId: string | null) {
     if (pending || !eventId || eventId.startsWith("pending-")) return;
+    if (!fridayActionsOpen) {
+      setNotice(fridayStatus);
+      return;
+    }
     if (!reporter) {
       setNotice("Sign in with your approved Google account before undoing a strike.");
       setShowReporterModal(true);
@@ -394,6 +472,7 @@ export function ChallengeDashboard({
       await fetchDaily(actionDate);
       setWeek(null);
       setSummary(null);
+      setAudit(null);
       setNotice("Strike undone. The record stays in the history.");
     } catch (error) {
       putDay(previous);
@@ -413,9 +492,9 @@ export function ChallengeDashboard({
     <main>
       <header className="site-header">
         <div className="header-copy">
-          <p className="eyebrow"><span aria-hidden="true">●</span> EIGHT FRIENDS. ZERO EXCUSES.</p>
+          <p className="eyebrow"><span aria-hidden="true">●</span> EIGHT FRIENDS. ₹20 PER SLIP.</p>
           <h1>ZIP<br />IT!</h1>
-          <p className="lede">A very public scoreboard for keeping the language clean.</p>
+          <p className="lede">Every Friday, foul language funds the chai.</p>
         </div>
         <div className="hero-stamp" aria-label="No abuse day challenge">
           <span>NO</span>
@@ -426,20 +505,26 @@ export function ChallengeDashboard({
 
       <section className="control-deck" aria-label="Scoreboard controls">
         <nav className="view-tabs" aria-label="Scoreboard views">
-          {(["daily", "weekly", "all-time"] as View[]).map((tab) => (
+          {(["daily", "weekly", "all-time", "audit"] as View[]).map((tab) => (
             <button
               key={tab}
               className={view === tab ? "tab active" : "tab"}
               onClick={() => selectView(tab)}
               aria-pressed={view === tab}
             >
-              {tab === "all-time" ? "ALL TIME" : tab.toUpperCase()}
+              {tab === "all-time" ? "ALL TIME" : tab === "audit" ? "AUDIT TRAIL" : tab.toUpperCase()}
             </button>
           ))}
         </nav>
-        <button className="identity-button pressable" disabled={sessionLoading} onClick={() => setShowReporterModal(true)}>
-          {sessionLoading ? "CHECKING REPORTER..." : reporterName ? <>REPORTING AS <strong>{reporterName}</strong> ↗</> : "SIGN IN TO REPORT ↗"}
-        </button>
+        <div className="account-controls">
+          <NotificationControl
+            onRequireSignIn={() => setShowReporterModal(true)}
+            reporterAllowed={session.allowed}
+          />
+          <button className="identity-button pressable" disabled={sessionLoading} onClick={() => setShowReporterModal(true)}>
+            {sessionLoading ? "CHECKING REPORTER..." : reporterName ? <>REPORTING AS <strong>{reporterName}</strong> ↗</> : "SIGN IN TO REPORT ↗"}
+          </button>
+        </div>
       </section>
 
       {notice ? (
@@ -478,6 +563,19 @@ export function ChallengeDashboard({
             </button>
           </div>
 
+          <div className={fridayActionsOpen ? "friday-pot open" : "friday-pot locked"}>
+            <div className="pot-copy">
+              <p className="kicker">FRIDAY FINE · {formatRupees(STRIKE_FINE_RUPEES)} PER STRIKE</p>
+              <h3>{potMood(dailyStrikeTotal)}</h3>
+              <p className="pot-rule">{fridayStatus}</p>
+            </div>
+            <div className="pot-total">
+              <span>DAY&apos;S POT</span>
+              <strong key={`${selectedDate}-${dailyFineTotal}`}>{formatRupees(dailyFineTotal)}</strong>
+              <small>{dailyStrikeTotal} {dailyStrikeTotal === 1 ? "STRIKE" : "STRIKES"}</small>
+            </div>
+          </div>
+
           <div className="score-grid" aria-busy={loading}>
             {orderedDaily.map(({ user, count, latestEventId }, rank) => {
               const isPending = pending?.userId === user.id;
@@ -492,27 +590,36 @@ export function ChallengeDashboard({
                     <div className="avatar" aria-hidden="true">{personInitials(user.name)}</div>
                     <div>
                       <h3>{user.name}</h3>
-                      <p>{count === 0 ? "CLEAN SHEET" : count === 1 ? "ONE SLIP-UP" : "MOUTH ON FIRE"}</p>
+                      <p>{count === 0 ? "WALLET SAFE" : count === 1 ? "CHAI TAX ACTIVATED" : "OFFICIAL JAR SPONSOR"}</p>
                     </div>
                   </div>
                   <div className="count-zone">
                     <span className="strike-count" key={`${user.id}-${count}`}>{count}</span>
                     <span className="strike-label">STRIKES</span>
+                    <strong className="person-fine">{formatRupees(fineForStrikes(count))} DUE</strong>
                   </div>
                   <div className="card-actions">
                     <button
                       className="strike-button pressable"
                       onClick={() => void addStrike(user.id)}
-                      disabled={Boolean(pending)}
+                      disabled={Boolean(pending) || !fridayActionsOpen}
                     >
-                      {isPending && pending?.kind === "add" ? "LOGGING..." : reporter ? "+ ADD STRIKE" : "SIGN IN TO ADD"}
+                      {isPending && pending?.kind === "add"
+                        ? "LOGGING..."
+                        : !fridayActionsOpen
+                          ? "FRIDAY ONLY"
+                          : reporter ? `+ STRIKE · ${formatRupees(STRIKE_FINE_RUPEES)}` : "SIGN IN TO ADD"}
                     </button>
                     <button
                       className="undo-button"
                       onClick={() => void undoStrike(user.id, latestEventId)}
-                      disabled={Boolean(pending) || count === 0 || !latestEventId}
+                      disabled={Boolean(pending) || !fridayActionsOpen || count === 0 || !latestEventId}
                     >
-                      {isPending && pending?.kind === "undo" ? "UNDOING..." : reporter ? "UNDO LAST" : "SIGN IN TO UNDO"}
+                      {isPending && pending?.kind === "undo"
+                        ? "UNDOING..."
+                        : !fridayActionsOpen
+                          ? "JAR LOCKED"
+                          : reporter ? "UNDO LAST" : "SIGN IN TO UNDO"}
                     </button>
                   </div>
                 </article>
@@ -559,9 +666,12 @@ export function ChallengeDashboard({
                         {week.dates.map((date) => (
                           <td className={date === today ? "today-cell" : ""} key={date}>
                             <span className={row.days[date] === 0 ? "zero-count" : ""}>{row.days[date]}</span>
+                            <small className={row.days[date] === 0 ? "cell-fine zero-count" : "cell-fine"}>
+                              {formatRupees(fineForStrikes(row.days[date]))}
+                            </small>
                           </td>
                         ))}
-                        <td className="week-total">{row.total}</td>
+                        <td className="week-total">{row.total}<small>{formatRupees(fineForStrikes(row.total))}</small></td>
                       </tr>
                     );
                   })}
@@ -596,12 +706,60 @@ export function ChallengeDashboard({
                       <div className="summary-person"><span>{personInitials(user.name)}</span><h3>{user.name}</h3></div>
                       <dl>
                         <div><dt>TOTAL STRIKES</dt><dd>{row.total}</dd></div>
+                        <div><dt>TOTAL FINE</dt><dd>{formatRupees(fineForStrikes(row.total))}</dd></div>
                         <div><dt>CLEANEST STREAK</dt><dd>{row.cleanest_streak}<small>DAYS</small></dd></div>
                       </dl>
                     </article>
                   ))}
               </div>
             </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {view === "audit" ? (
+        <section className="view-section" aria-labelledby="audit-title">
+          <div className="section-heading">
+            <div>
+              <p className="kicker">WHO SAID WHAT, AND WHO CALLED IT</p>
+              <h2 id="audit-title">AUDIT TRAIL</h2>
+            </div>
+          </div>
+          {loading && !audit ? <LoadingBlock label="PULLING THE RECEIPTS" /> : null}
+          {audit?.events.length === 0 ? (
+            <div className="audit-empty">
+              <strong>NO RECEIPTS YET.</strong>
+              <p>The first strike will leave a permanent entry here.</p>
+            </div>
+          ) : null}
+          {audit?.events.length ? (
+            <ol className="audit-list">
+              {audit.events.map((event) => {
+                const target = users.find((user) => user.id === event.user_id);
+                if (!target) return null;
+                const reporterName = users.find((user) => user.id === event.reported_by)?.name
+                  ?? event.reported_by
+                  ?? "Unknown reporter";
+                const isUndo = Boolean(event.reversal_of || event.id.startsWith("undo:"));
+                return (
+                  <li
+                    className={isUndo ? "audit-row undo" : "audit-row strike"}
+                    key={event.id}
+                    style={{ "--user-color": target.color } as React.CSSProperties}
+                  >
+                    <span className="audit-stamp">{isUndo ? "UNDO · −₹20" : "STRIKE · +₹20"}</span>
+                    <div className="audit-copy">
+                      <h3>{target.name}</h3>
+                      <p>{isUndo ? "Reversed" : "Reported"} by <strong>{reporterName}</strong></p>
+                    </div>
+                    <dl>
+                      <div><dt>CHALLENGE DAY</dt><dd>{formatShortDate(event.date)}</dd></div>
+                      <div><dt>LOGGED AT</dt><dd>{formatAuditTimestamp(event.created_at)}</dd></div>
+                    </dl>
+                  </li>
+                );
+              })}
+            </ol>
           ) : null}
         </section>
       ) : null}

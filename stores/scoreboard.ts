@@ -67,11 +67,11 @@ export const useScoreboardStore = create<ScoreboardState>()(
       }),
     }),
     {
-      name: "zip-it-scoreboard:v1",
+      name: "zip-it-scoreboard:v2",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ days: state.days }),
       skipHydration: true,
-      version: 1,
+      version: 2,
     },
   ),
 );

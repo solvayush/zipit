@@ -44,3 +44,7 @@ export interface SummaryResponse {
   through: string;
   users: SummaryUserCount[];
 }
+
+export interface AuditResponse {
+  events: StrikeEvent[];
+}

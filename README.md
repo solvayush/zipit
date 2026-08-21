@@ -2,9 +2,13 @@
 
 A public, mobile-first scoreboard for eight friends trying to keep their language clean. Anyone can view the board. Adding or undoing a strike requires Google sign-in with one of the eight server-side allowlisted email addresses.
 
+The game runs every Friday starting 21 August 2026. The live Friday is the only day when Add and Undo work, and every active strike adds ₹20 to that day’s shared fine pot. Other dates remain available as read-only history.
+
 ## Stack
 
 Next.js App Router, React, TypeScript, Zustand, Neon Postgres, Drizzle ORM, and Neon Auth. All database and auth secrets stay server-side. The browser keeps a persisted optimistic daily cache so strike buttons react immediately while Neon confirms the write.
+
+The app is also an installable PWA. Each approved reporter can opt a device into Web Push. A strike sends a ₹20 notification only to the target user’s subscribed devices; Undo sends the matching ₹20-returned notification.
 
 ## Run locally
 
@@ -37,6 +41,15 @@ Every strike is inserted as a new event. Undo inserts a separate reversal event 
 5. Generate `NEON_AUTH_COOKIE_SECRET` with `openssl rand -hex 32`.
 6. Set `REPORTER_EMAIL_MAP` to a JSON object mapping each approved lowercase Google email to one of the eight fixed user IDs.
 
+## PWA and push notifications
+
+1. Generate one VAPID key pair with `npx web-push generate-vapid-keys`.
+2. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (for example `mailto:admin@example.com`) in `.env.local` and Vercel.
+3. Run `npm run db:migrate` to create `push_subscriptions`.
+4. Deploy over HTTPS. Users sign in, install **Zip It!**, then press **Notify Me** on each device they want registered.
+
+Push requires permission from the user. On iPhone/iPad it requires iOS 16.4 or newer and the app must first be installed on the Home Screen. Expired browser subscriptions are removed automatically after a failed delivery. Push delivery is best-effort and never rolls back a successfully saved strike.
+
 Neon Auth currently allows public signup, so authentication alone does not grant write access. Every mutation re-checks the signed-in email against `REPORTER_EMAIL_MAP` on the server. Authenticated accounts outside that list can only view the public scoreboard.
 
 ## Import existing Google Sheet history
@@ -63,6 +76,9 @@ The importer is idempotent: existing event IDs are skipped, and reversal IDs are
 - `GET /api/strikes?date=YYYY-MM-DD`
 - `GET /api/strikes/week?start=YYYY-MM-DD`
 - `GET /api/strikes/summary`
+- `GET /api/strikes/audit` — newest 200 append-only events, without reporter emails
+- `POST /api/push/subscription` — register the signed-in reporter’s current device
+- `DELETE /api/push/subscription` — unregister the signed-in reporter’s current device
 - `POST /api/strikes` with `{ "user_id", "date" }` — approved Google reporter required
 - `DELETE /api/strikes/:id` — approved Google reporter required
 

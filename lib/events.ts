@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { asc } from "drizzle-orm";
+import { asc, desc } from "drizzle-orm";
 
 import { strikeEvents, type StrikeEventRow } from "@/db/schema";
 import { getDatabase, getSqlClient } from "@/lib/db";
@@ -29,6 +29,15 @@ export async function readEvents(): Promise<StrikeEvent[]> {
     .select()
     .from(strikeEvents)
     .orderBy(asc(strikeEvents.createdAt));
+  return rows.map(toEvent);
+}
+
+export async function readAuditEvents(limit = 200): Promise<StrikeEvent[]> {
+  const rows = await getDatabase()
+    .select()
+    .from(strikeEvents)
+    .orderBy(desc(strikeEvents.createdAt))
+    .limit(Math.min(Math.max(limit, 1), 200));
   return rows.map(toEvent);
 }
 
@@ -73,6 +82,7 @@ type RawStrikeEvent = {
 
 export async function createUndoEvent(input: {
   targetId: string;
+  actionDate: string;
   reportedBy: string;
   reportedByEmail: string;
 }): Promise<StrikeEvent | null> {
@@ -87,6 +97,7 @@ export async function createUndoEvent(input: {
       ${input.reportedByEmail}, now(), target.id
     from strike_events as target
     where target.id = ${input.targetId}
+      and target.event_date = ${input.actionDate}
       and target.reversal_of is null
       and not exists (
         select 1 from strike_events as reversal where reversal.reversal_of = target.id

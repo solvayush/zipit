@@ -1,8 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { requireReporter } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { createUndoEvent } from "@/lib/events";
+import { todayInTimeZone } from "@/lib/dates";
+import { isChallengeFriday } from "@/lib/game";
+import { sendTargetPush } from "@/lib/push";
+import { findUser } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
@@ -30,15 +34,32 @@ export async function DELETE(
   if (!id || id.startsWith("undo:")) {
     return NextResponse.json({ error: "Invalid strike id" }, { status: 400 });
   }
+  const actionDate = todayInTimeZone();
+  if (!isChallengeFriday(actionDate)) {
+    return NextResponse.json(
+      { error: "The Friday Fine jar only allows undo on Friday." },
+      { status: 400 },
+    );
+  }
   try {
     const event = await createUndoEvent({
       targetId: id,
+      actionDate,
       reportedBy: reporter.userId,
       reportedByEmail: reporter.email,
     });
     if (!event) {
-      return NextResponse.json({ error: "Strike not found or already undone" }, { status: 409 });
+      return NextResponse.json({ error: "Strike not found, not from today, or already undone" }, { status: 409 });
     }
+    const target = findUser(event.user_id)!;
+    const reporterUser = findUser(reporter.userId)!;
+    after(() => sendTargetPush({
+      targetUserId: target.id,
+      targetName: target.name,
+      reporterName: reporterUser.name,
+      action: "undo",
+      eventId: event.id,
+    }).catch((error) => console.error("Undo saved, but push delivery failed", error)));
     return NextResponse.json({ event });
   } catch (error) {
     return apiError(error);

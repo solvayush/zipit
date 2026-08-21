@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+coverage
+.env
+.env.local
+.env.*.local
+.auth-pins.local.txt
+service-account*.json
+*.log
+*.tsbuildinfo
+.DS_Store
+next-env.d.ts

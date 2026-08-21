@@ -82,6 +82,58 @@ function isGone(error: unknown): boolean {
   return statusCode === 404 || statusCode === 410;
 }
 
+type PushMessageInput = {
+  targetName: string;
+  reporterName: string;
+};
+
+type PushMessage = { title: string; body: string };
+type PushMessageBuilder = (input: PushMessageInput) => PushMessage;
+
+const STRIKE_MESSAGES: PushMessageBuilder[] = [
+  ({ targetName, reporterName }) => ({
+    title: `The swear jar heard that, ${targetName} 👀`,
+    body: `${reporterName} caught the slip. The Friday chai fund is ₹20 stronger.`,
+  }),
+  ({ targetName, reporterName }) => ({
+    title: `${targetName} just sponsored the chai ☕`,
+    body: `${reporterName} pressed the button. Your vocabulary donated ₹20.`,
+  }),
+  ({ targetName, reporterName }) => ({
+    title: `Breaking: ${targetName} funds Friday snacks 🥟`,
+    body: `${reporterName} filed the report. The samosa budget says thank you.`,
+  }),
+  ({ targetName, reporterName }) => ({
+    title: `₹20 has left ${targetName}'s wallet 💸`,
+    body: `Caught by ${reporterName}. The jar grows stronger with every spicy sentence.`,
+  }),
+  ({ targetName, reporterName }) => ({
+    title: `Mouth tax collected from ${targetName} 🧾`,
+    body: `${reporterName} heard it. Apparently the walls have ears—and a payment app.`,
+  }),
+];
+
+const UNDO_MESSAGES: PushMessageBuilder[] = [
+  ({ targetName, reporterName }) => ({
+    title: `Plot twist: ₹20 escaped the jar ↩️`,
+    body: `${reporterName} reversed the strike. ${targetName}'s wallet can breathe again.`,
+  }),
+  ({ targetName, reporterName }) => ({
+    title: `${targetName}'s wallet wins this round 🥳`,
+    body: `${reporterName} called it back. The samosa budget is now under review.`,
+  }),
+  ({ targetName, reporterName }) => ({
+    title: `Fine cancelled. Memory retained. 🫢`,
+    body: `${reporterName} undid the strike. The group chat may still remember, ${targetName}.`,
+  }),
+];
+
+function pushMessage(action: "strike" | "undo", eventId: string, input: PushMessageInput): PushMessage {
+  const messages = action === "undo" ? UNDO_MESSAGES : STRIKE_MESSAGES;
+  const index = createHash("sha256").update(`${action}:${eventId}`).digest().readUInt32BE(0) % messages.length;
+  return messages[index](input);
+}
+
 export async function sendTargetPush(input: {
   targetUserId: UserId;
   targetName: string;
@@ -96,15 +148,13 @@ export async function sendTargetPush(input: {
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.userId, input.targetUserId));
 
-  const isUndo = input.action === "undo";
+  const message = pushMessage(input.action, input.eventId, input);
   const payload = JSON.stringify({
-    title: isUndo ? `₹20 returned to ${input.targetName} ↩️` : `₹20 fine for ${input.targetName} 💸`,
-    body: isUndo
-      ? `${input.reporterName} reversed the strike. Your wallet can breathe again.`
-      : `${input.reporterName} logged a strike. The Friday jar says thanks.`,
+    title: message.title,
+    body: message.body,
     icon: "/icons/icon-192.png",
     badge: "/icons/badge-96.png",
-    tag: `zip-it-${input.eventId}`,
+    tag: `zip-my-mouth-${input.eventId}`,
     url: "/?tab=audit",
   });
 

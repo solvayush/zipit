@@ -1,4 +1,4 @@
-# Zip It! Challenge
+# Zip My Mouth Challenge
 
 A public, mobile-first scoreboard for eight friends trying to keep their language clean. Anyone can view the board. Adding or undoing a strike requires Google sign-in with one of the eight server-side allowlisted email addresses.
 
@@ -46,7 +46,7 @@ Every strike is inserted as a new event. Undo inserts a separate reversal event 
 1. Generate one VAPID key pair with `npx web-push generate-vapid-keys`.
 2. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (for example `mailto:admin@example.com`) in `.env.local` and Vercel.
 3. Run `npm run db:migrate` to create `push_subscriptions`.
-4. Deploy over HTTPS. Users sign in, install **Zip It!**, then press **Notify Me** on each device they want registered.
+4. Deploy over HTTPS. Users sign in, install **Zip My Mouth**, then press **Notify Me** on each device they want registered.
 
 Push requires permission from the user. On iPhone/iPad it requires iOS 16.4 or newer and the app must first be installed on the Home Screen. Expired browser subscriptions are removed automatically after a failed delivery. Push delivery is best-effort and never rolls back a successfully saved strike.
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "zip-it-shell-v2";
+const CACHE_NAME = "zip-my-mouth-shell-v3";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [
   OFFLINE_URL,
@@ -60,7 +60,7 @@ self.addEventListener("push", (event) => {
     body: data.body,
     icon: data.icon || "/icons/icon-192.png",
     badge: data.badge || "/icons/badge-96.png",
-    tag: data.tag || "zip-it-friday-fine",
+    tag: data.tag || "zip-my-mouth-friday-fine",
     renotify: true,
     vibrate: [120, 60, 120],
     data: { url: data.url || "/" },

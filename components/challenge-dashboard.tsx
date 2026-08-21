@@ -458,7 +458,7 @@ export function ChallengeDashboard({
       setWeek(null);
       setSummary(null);
       setAudit(null);
-      setNotice(`Strike logged. ${formatRupees(STRIKE_FINE_RUPEES)} goes into the Friday Fine jar.`);
+      setNotice(`The jar heard that. ${formatRupees(STRIKE_FINE_RUPEES)} just joined the Friday snack fund.`);
     } catch (error) {
       putDay(previous);
       if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
@@ -500,7 +500,7 @@ export function ChallengeDashboard({
       setWeek(null);
       setSummary(null);
       setAudit(null);
-      setNotice("Strike undone. The record stays in the history.");
+      setNotice(`Plot twist: ${formatRupees(STRIKE_FINE_RUPEES)} escaped the jar. The record still remembers.`);
     } catch (error) {
       putDay(previous);
       if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
@@ -520,7 +520,7 @@ export function ChallengeDashboard({
       <header className="site-header">
         <div className="header-copy">
           <p className="eyebrow"><span aria-hidden="true">●</span> EIGHT FRIENDS. ₹20 PER SLIP.</p>
-          <h1>ZIP<br />IT!</h1>
+          <h1>ZIP MY<br />MOUTH!</h1>
           <p className="lede">Every Friday, foul language funds the chai.</p>
         </div>
         <div className="hero-stamp" aria-label="No abuse day challenge">

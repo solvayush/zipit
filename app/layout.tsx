@@ -6,13 +6,13 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "Zip It! — Group Challenge",
+  title: "Zip My Mouth — Group Challenge",
   description: "A shared strike board for eight friends trying to keep it clean.",
-  applicationName: "Zip It!",
+  applicationName: "Zip My Mouth",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Zip It!",
+    title: "ZipMyMouth",
   },
   icons: {
     icon: "/icons/icon-192.png",

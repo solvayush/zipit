@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationControl } from "@/components/notification-control";
 import { getAuthClient } from "@/lib/auth-client";
-import { addDays, mondayOf } from "@/lib/dates";
+import { addDays, mondayOf, todayInTimeZone } from "@/lib/dates";
 import {
   canLogStrikeOnDate,
   fineForStrikes,
   isChallengeDay,
   nextChallengeDay,
   STRIKE_FINE_RUPEES,
+  ZERO_STRIKE_FINE_RUPEES,
   WEEKDAYS,
 } from "@/lib/game";
 import type {
@@ -191,9 +192,9 @@ function LoadingBlock({ label }: { label: string }) {
   return <div className="loading-block" role="status">{label}<span aria-hidden="true">...</span></div>;
 }
 
-function AggregateReceipt({ label, strikes, tone }: { label: string; strikes: number; tone: "weekly" | "all-time" }) {
+function AggregateReceipt({ label, strikes, automaticFine = 0, tone }: { label: string; strikes: number; automaticFine?: number; tone: "weekly" | "all-time" }) {
   return (
-    <aside className={`aggregate-receipt ${tone}`} aria-label={`${label}: ${formatRupees(fineForStrikes(strikes))}`}>
+    <aside className={`aggregate-receipt ${tone}`} aria-label={`${label}: ${formatRupees(fineForStrikes(strikes) + automaticFine)}`}>
       <div className="receipt-copy">
         <span>THE GROUP RECEIPT</span>
         <h3>{label}</h3>
@@ -204,7 +205,8 @@ function AggregateReceipt({ label, strikes, tone }: { label: string; strikes: nu
       </div>
       <div className="receipt-stat receipt-amount">
         <span>FINE TOTAL</span>
-        <strong>{formatRupees(fineForStrikes(strikes))}</strong>
+        <strong>{formatRupees(fineForStrikes(strikes) + automaticFine)}</strong>
+        {automaticFine > 0 ? <small>Includes {formatRupees(automaticFine)} in end-of-day charges</small> : null}
       </div>
     </aside>
   );
@@ -216,13 +218,27 @@ export function ChallengeDashboard({
   initialData,
   initialNotice,
   initialWeekday,
+  timeZone = "Asia/Kolkata",
 }: {
   users: readonly ChallengeUser[];
   today: string;
+  timeZone?: string;
   initialData: DailyResponse;
   initialNotice: string | null;
   initialWeekday: number | null;
 }) {
+  useEffect(() => {
+    const checkDay = () => {
+      if (todayInTimeZone(timeZone) !== today) window.location.reload();
+    };
+    const timer = window.setInterval(checkDay, 30_000);
+    window.addEventListener("focus", checkDay);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkDay);
+    };
+  }, [today, timeZone]);
+
   const [view, setView] = useState<View>("daily");
   const [selectedDate, setSelectedDate] = useState(today);
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
@@ -253,7 +269,7 @@ export function ChallengeDashboard({
     ?? (selectedDate === initialData.date ? initialData : initialDaily(users, selectedDate));
   const reporter = session.user?.id ?? null;
   const dailyStrikeTotal = daily.counts.reduce((total, item) => total + item.count, 0);
-  const dailyFineTotal = fineForStrikes(dailyStrikeTotal);
+  const dailyFineTotal = fineForStrikes(dailyStrikeTotal) + daily.counts.reduce((sum, row) => sum + (row.automatic_fine ?? 0), 0);
   const weeklyStrikeTotal = week?.users.reduce((total, item) => total + item.total, 0) ?? 0;
   const allTimeStrikeTotal = summary?.users.reduce((total, item) => total + item.total, 0) ?? 0;
   const challengeDayName = challengeWeekday === null ? "challenge day" : WEEKDAYS[challengeWeekday];
@@ -431,6 +447,7 @@ export function ChallengeDashboard({
         user,
         index,
         count: countMap.get(user.id)?.count ?? 0,
+        automaticFine: countMap.get(user.id)?.automatic_fine ?? 0,
         latestEventId: countMap.get(user.id)?.latest_event_id ?? null,
       }))
       .sort((a, b) => (orderMap.get(a.user.id) ?? a.index) - (orderMap.get(b.user.id) ?? b.index));
@@ -661,7 +678,7 @@ export function ChallengeDashboard({
           </div>
 
           <div className="score-grid" aria-busy={loading}>
-            {orderedDaily.map(({ user, count, latestEventId }) => {
+            {orderedDaily.map(({ user, count, latestEventId, automaticFine }) => {
               const isPending = pending?.userId === user.id;
               return (
                 <article
@@ -679,7 +696,8 @@ export function ChallengeDashboard({
                   <div className="count-zone">
                     <span className="strike-count" key={`${user.id}-${count}`}>{count}</span>
                     <span className="strike-label">STRIKES</span>
-                    <strong className="person-fine">{formatRupees(fineForStrikes(count))} DUE</strong>
+                    {automaticFine > 0 ? <small>{formatRupees(ZERO_STRIKE_FINE_RUPEES)} end-of-day charge</small> : null}
+                    <strong className="person-fine">{formatRupees(fineForStrikes(count) + automaticFine)} DUE</strong>
                   </div>
                   {challengeActionsOpen ? <div className="card-actions">
                     <button
@@ -727,7 +745,7 @@ export function ChallengeDashboard({
           {loading && !week ? <LoadingBlock label="COUNTING THE DAMAGE" /> : null}
           {week ? (
             <>
-              <AggregateReceipt label="THIS WEEK'S GROUP POT" strikes={weeklyStrikeTotal} tone="weekly" />
+              <AggregateReceipt label="THIS WEEK'S GROUP POT" strikes={weeklyStrikeTotal} automaticFine={week.users.reduce((sum, row) => sum + Object.values(row.automatic_fines ?? {}).reduce((a, b) => a + b, 0), 0)} tone="weekly" />
               <div className="week-table-wrap">
                 <table className="week-table">
                 <thead>
@@ -751,12 +769,12 @@ export function ChallengeDashboard({
                         {week.dates.map((date) => (
                           <td className={date === today ? "today-cell" : ""} key={date}>
                             <span className={row.days[date] === 0 ? "zero-count" : ""}>{row.days[date]}</span>
-                            <small className={row.days[date] === 0 ? "cell-fine zero-count" : "cell-fine"}>
-                              {formatRupees(fineForStrikes(row.days[date]))}
+                            <small className={row.days[date] === 0 && !(row.automatic_fines?.[date]) ? "cell-fine zero-count" : "cell-fine"}>
+                              {formatRupees(fineForStrikes(row.days[date]) + (row.automatic_fines?.[date] ?? 0))}
                             </small>
                           </td>
                         ))}
-                        <td className="week-total">{row.total}<small>{formatRupees(fineForStrikes(row.total))}</small></td>
+                        <td className="week-total">{row.total}<small>{formatRupees(fineForStrikes(row.total) + Object.values(row.automatic_fines ?? {}).reduce((a, b) => a + b, 0))}</small></td>
                       </tr>
                     );
                   })}
@@ -779,7 +797,7 @@ export function ChallengeDashboard({
           {loading && !summary ? <LoadingBlock label="OPENING THE ARCHIVES" /> : null}
           {summary ? (
             <>
-              <AggregateReceipt label="ALL-TIME GROUP POT" strikes={allTimeStrikeTotal} tone="all-time" />
+              <AggregateReceipt label="ALL-TIME GROUP POT" strikes={allTimeStrikeTotal} automaticFine={summary.users.reduce((sum, row) => sum + (row.automatic_fine ?? 0), 0)} tone="all-time" />
               <p className="summary-note">
                 CLEANEST STREAK = longest run of strike-free days
                 {summary.challenge_start ? ` since ${formatShortDate(summary.challenge_start)}` : ". The clock starts with the first strike"}.
@@ -793,7 +811,7 @@ export function ChallengeDashboard({
                       <div className="summary-person"><span>{personInitials(user.name)}</span><h3>{user.name}</h3></div>
                       <dl>
                         <div><dt>TOTAL STRIKES</dt><dd>{row.total}</dd></div>
-                        <div><dt>TOTAL FINE</dt><dd>{formatRupees(fineForStrikes(row.total))}</dd></div>
+                        <div><dt>TOTAL FINE</dt><dd>{formatRupees(fineForStrikes(row.total) + (row.automatic_fine ?? 0))}</dd></div>
                         <div><dt>CLEANEST STREAK</dt><dd>{row.cleanest_streak}<small>DAYS</small></dd></div>
                       </dl>
                     </article>

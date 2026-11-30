@@ -1,6 +1,7 @@
 import { addDays, isDateString, todayInTimeZone } from "@/lib/dates";
 
 export const STRIKE_FINE_RUPEES = 20;
+export const ZERO_STRIKE_FINE_RUPEES = 20;
 export const CHALLENGE_START_DATE = "2026-08-21";
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;

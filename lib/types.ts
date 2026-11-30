@@ -11,6 +11,7 @@ export interface StrikeEvent {
 }
 
 export interface DailyUserCount {
+  automatic_fine?: number;
   user_id: UserId;
   count: number;
   latest_event_id: string | null;
@@ -22,6 +23,7 @@ export interface DailyResponse {
 }
 
 export interface WeekUserCount {
+  automatic_fines?: Record<string, number>;
   user_id: UserId;
   days: Record<string, number>;
   total: number;
@@ -34,6 +36,7 @@ export interface WeekResponse {
 }
 
 export interface SummaryUserCount {
+  automatic_fine?: number;
   user_id: UserId;
   total: number;
   cleanest_streak: number;

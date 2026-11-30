@@ -25,6 +25,7 @@ export default async function Home() {
     <ChallengeDashboard
       users={USERS}
       today={today}
+      timeZone={process.env.CHALLENGE_TIME_ZONE || "Asia/Kolkata"}
       initialData={initialData}
       initialNotice={initialNotice}
       initialWeekday={initialWeekday}

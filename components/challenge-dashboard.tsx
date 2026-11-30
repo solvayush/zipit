@@ -1,5 +1,7 @@
 "use client";
 
+import { Tabs } from "@base-ui/react/tabs";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationControl } from "@/components/notification-control";
@@ -241,6 +243,7 @@ export function ChallengeDashboard({
 
   const [view, setView] = useState<View>("daily");
   const [selectedDate, setSelectedDate] = useState(today);
+  const [calendarDate, setCalendarDate] = useState(today);
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
   const [week, setWeek] = useState<WeekResponse | null>(null);
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
@@ -570,6 +573,7 @@ export function ChallengeDashboard({
 
   return (
     <main>
+      <Tabs.Root value={view} onValueChange={(value) => selectView(value as View)}>
       <header className="site-header">
         <div className="header-copy">
           <p className="eyebrow"><span aria-hidden="true">●</span> EIGHT FRIENDS. ₹20 PER SLIP.</p>
@@ -584,18 +588,17 @@ export function ChallengeDashboard({
       </header>
 
       <section className="control-deck" aria-label="Scoreboard controls">
-        <nav className="view-tabs" aria-label="Scoreboard views">
+        <Tabs.List className="view-tabs" aria-label="Scoreboard views">
           {(["daily", "weekly", "all-time", "audit"] as View[]).map((tab) => (
-            <button
+            <Tabs.Tab
+              value={tab}
               key={tab}
               className={view === tab ? "tab active" : "tab"}
-              onClick={() => selectView(tab)}
-              aria-pressed={view === tab}
             >
               {tab === "all-time" ? "ALL TIME" : tab === "audit" ? "HISTORY" : tab.toUpperCase()}
-            </button>
+            </Tabs.Tab>
           ))}
-        </nav>
+        </Tabs.List>
         <div className="account-controls">
           {session.admin ? (
             <button className="identity-button pressable" onClick={() => {
@@ -635,7 +638,7 @@ export function ChallengeDashboard({
       ) : null}
 
       {view === "daily" ? (
-        <section className="view-section" aria-labelledby="daily-title">
+        <Tabs.Panel value="daily" className="view-section" aria-labelledby="daily-title">
           <div className="section-heading date-heading">
             <button className="square-button pressable" onClick={() => changeDate(addDays(selectedDate, -1))} aria-label="Previous day">
               <NavIcon direction="left" />
@@ -667,13 +670,16 @@ export function ChallengeDashboard({
           <div className={challengeActionsOpen ? "friday-pot open" : "friday-pot locked"}>
             <div className="pot-copy">
               <p className="kicker">{challengeDayName.toUpperCase()} FINE · {formatRupees(STRIKE_FINE_RUPEES)} PER STRIKE</p>
+              <span className={challengeActionsOpen ? "jar-status live" : "jar-status"}>{challengeActionsOpen ? "Open for strikes" : selectedDate < today ? "Day closed" : "Jar closed"}</span>
               <h3>{potMood(dailyStrikeTotal)}</h3>
               <p className="pot-rule">{challengeStatus}</p>
             </div>
+            <div className="chai-jar" aria-hidden="true"><span className="jar-lid" /><div className="jar-glass"><span className="jar-tea" /><span className="jar-label">CHAI<br />FUND<strong>₹</strong></span></div><span className="jar-coin">₹</span></div>
             <div className="pot-total">
               <span>DAY&apos;S POT</span>
               <strong key={`${selectedDate}-${dailyFineTotal}`}>{formatRupees(dailyFineTotal)}</strong>
               <small>{dailyStrikeTotal} {dailyStrikeTotal === 1 ? "STRIKE" : "STRIKES"}</small>
+              <p className="fine-rule">₹20 per strike · ₹20 for a zero-strike challenge day after midnight</p>
             </div>
           </div>
 
@@ -723,11 +729,11 @@ export function ChallengeDashboard({
               );
             })}
           </div>
-        </section>
+        </Tabs.Panel>
       ) : null}
 
       {view === "weekly" ? (
-        <section className="view-section" aria-labelledby="weekly-title">
+        <Tabs.Panel value="weekly" className="view-section" aria-labelledby="weekly-title">
           <div className="section-heading week-heading">
             <div>
               <p className="kicker">THE SEVEN-DAY RECEIPT</p>
@@ -746,6 +752,40 @@ export function ChallengeDashboard({
           {week ? (
             <>
               <AggregateReceipt label="THIS WEEK'S GROUP POT" strikes={weeklyStrikeTotal} automaticFine={week.users.reduce((sum, row) => sum + Object.values(row.automatic_fines ?? {}).reduce((a, b) => a + b, 0), 0)} tone="weekly" />
+              <div className="challenge-calendar" aria-label="Weekly challenge calendar">
+                {week.dates.map((date, index) => {
+                  const strikes = week.users.reduce((sum, row) => sum + row.days[date], 0);
+                  const fine = fineForStrikes(strikes) + week.users.reduce((sum, row) => sum + (row.automatic_fines?.[date] ?? 0), 0);
+                  const activeDate = week.dates.includes(calendarDate) ? calendarDate : week.dates[0];
+                  return (
+                    <button className={"calendar-day" + (date === activeDate ? " selected" : "") + (date === today ? " is-today" : "")}
+                      key={date} onClick={() => setCalendarDate(date)} aria-pressed={date === activeDate}>
+                      <span>{DAY_NAMES[index]}</span><strong>{date.slice(8)}</strong>
+                      <small>{date === today ? "Today" : date > today ? "Upcoming" : "Closed"}</small>
+                      <b>{formatRupees(fine)}</b><span>{strikes} strikes</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <section className="calendar-detail" aria-label="Selected day contributions">
+                <div className="calendar-detail-heading">
+                  <div><p className="kicker">DAY BREAKDOWN</p><h3>{formatLongDate(week.dates.includes(calendarDate) ? calendarDate : week.dates[0])}</h3></div>
+                  <button className="identity-button pressable" disabled={(week.dates.includes(calendarDate) ? calendarDate : week.dates[0]) > today} onClick={() => {
+                    changeDate(week.dates.includes(calendarDate) ? calendarDate : week.dates[0]); selectView("daily");
+                  }}>Open day ↗</button>
+                </div>
+                <div className="calendar-people">
+                  {week.users.map(row => {
+                    const user = users.find(person => person.id === row.user_id)!;
+                    const date = week.dates.includes(calendarDate) ? calendarDate : week.dates[0];
+                    const charge = row.automatic_fines?.[date] ?? 0;
+                    return <div className="calendar-person" key={row.user_id} style={{ "--user-color": user.color } as React.CSSProperties}>
+                      <span className="calendar-avatar">{personInitials(user.name)}</span><div><strong>{user.name}</strong><small>{charge ? "End-of-day charge" : row.days[date] + " strikes"}</small></div><b>{formatRupees(fineForStrikes(row.days[date]) + charge)}</b>
+                    </div>;
+                  })}
+                </div>
+              </section>
+              <details className="weekly-comparison"><summary>Compare the full week</summary>
               <div className="week-table-wrap">
                 <table className="week-table">
                 <thead>
@@ -781,13 +821,14 @@ export function ChallengeDashboard({
                 </tbody>
                 </table>
               </div>
+              </details>
             </>
           ) : null}
-        </section>
+        </Tabs.Panel>
       ) : null}
 
       {view === "all-time" ? (
-        <section className="view-section" aria-labelledby="all-time-title">
+        <Tabs.Panel value="all-time" className="view-section" aria-labelledby="all-time-title">
           <div className="section-heading">
             <div>
               <p className="kicker">THE PERMANENT RECORD</p>
@@ -819,11 +860,11 @@ export function ChallengeDashboard({
               </div>
             </>
           ) : null}
-        </section>
+        </Tabs.Panel>
       ) : null}
 
       {view === "audit" ? (
-        <section className="view-section" aria-labelledby="audit-title">
+        <Tabs.Panel value="audit" className="view-section" aria-labelledby="audit-title">
           <div className="section-heading">
             <div>
               <p className="kicker">WHO SAID WHAT, AND WHO CALLED IT</p>
@@ -866,7 +907,7 @@ export function ChallengeDashboard({
               })}
             </ol>
           ) : null}
-        </section>
+        </Tabs.Panel>
       ) : null}
 
       <footer>
@@ -887,6 +928,7 @@ export function ChallengeDashboard({
           session={session}
         />
       ) : null}
+      </Tabs.Root>
     </main>
   );
 }

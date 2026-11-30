@@ -514,3 +514,73 @@ button:not(:disabled):hover { filter: brightness(0.96); }
   .friday-pot { grid-template-columns: 1fr; }
   .pot-total { border-left: 0; border-top: 2px solid var(--ink); min-height: 100px; }
 }
+
+/* Chai fund dashboard */
+.site-header { min-height: 178px; padding: 24px 32px; }
+.site-header h1 { font-size: clamp(2rem, 5vw, 3.8rem); }
+.challenge-ticket { background: var(--white); transform: rotate(3deg); }
+.control-deck { position: relative; padding: 16px 32px; }
+.view-tabs { gap: 4px; background: var(--paper); padding: 5px; border: 2px solid var(--ink); border-radius: 12px; }
+.view-tabs .tab { border: 0; box-shadow: none; border-radius: 7px; background: transparent; padding: 12px 18px; }
+.view-tabs .tab.active { background: var(--ink); color: var(--white); }
+.view-section { padding: 28px 32px 40px; }
+.friday-pot { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; gap: 28px; background: var(--yellow); padding: 30px; border-radius: 20px; box-shadow: 5px 5px 0 var(--ink); }
+.friday-pot .pot-copy h3 { font-size: clamp(1.3rem, 2.6vw, 2.2rem); line-height: 1.15; margin: 14px 0; }
+.jar-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 100px; background: var(--white); font-size: .7rem; font-weight: 600; }
+.jar-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+.jar-status.live { background: var(--lime); }
+.jar-status.live::before { background: var(--ink); }
+.pot-total { text-align: right; }
+.friday-pot .pot-total strong { font-size: clamp(2.5rem, 5vw, 4.5rem); }
+.fine-rule { font-size: .7rem; line-height: 1.65; max-width: 260px; margin: 12px 0 0 auto; font-weight: 400; }
+.chai-jar { position: relative; width: 140px; height: 170px; transform: rotate(-6deg); margin: auto; }
+.jar-lid { display: block; width: 116px; height: 22px; margin: auto; border: 3px solid var(--ink); border-radius: 7px 7px 3px 3px; background: var(--pink); position: relative; z-index: 2; }
+.jar-glass { overflow: hidden; position: relative; width: 126px; height: 143px; border: 3px solid var(--ink); border-radius: 15px 15px 25px 25px; background: #fffdf799; margin: -2px auto 0; box-shadow: inset 8px 0 #fffdf7aa, 5px 5px 0 #11111122; }
+.jar-tea { position: absolute; inset: 38px 0 0; background: var(--orange); border-top: 3px solid var(--ink); border-radius: 40% 30% 0 0; }
+.jar-label { position: absolute; inset: 38px 14px 20px; background: var(--white); border: 2px solid var(--ink); border-radius: 8px; text-align: center; padding: 8px 0; font: 400 .65rem/1.3 var(--display); }
+.jar-label strong { display: block; font-size: 1.6rem; }
+.jar-coin { position: absolute; right: -14px; bottom: 0; width: 43px; height: 43px; border: 3px solid var(--ink); border-radius: 50%; background: var(--yellow); display: grid; place-items: center; font: 400 1.4rem var(--display); transform: rotate(12deg); box-shadow: 3px 3px 0 var(--ink); }
+.score-grid { margin-top: 28px; gap: 18px; }
+.score-card { border-radius: 15px; box-shadow: 3px 3px 0 var(--ink); }
+.score-card .count-zone { padding-top: 14px; }
+.score-card .person-fine { background: var(--yellow); border-radius: 7px; }
+.challenge-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 24px 0 0; gap: 8px; }
+.calendar-day { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 16px 5px; min-width: 0; background: var(--white); border: 2px solid var(--ink); border-radius: 13px; cursor: pointer; }
+.calendar-day > span { font-size: .65rem; }
+.calendar-day > strong { font: 400 1.8rem var(--display); }
+.calendar-day > small { font-size: .58rem; padding: 3px 5px; }
+.calendar-day.is-today > strong { border-radius: 50%; background: var(--blue); padding: 3px 6px; margin: -3px -6px; }
+.calendar-day > b { border-top: 1px solid #1112; width: 100%; padding-top: 12px; font-size: .9rem; }
+.calendar-day.selected { background: var(--yellow); box-shadow: 3px 3px 0 var(--ink); transform: translateY(-3px); }
+.calendar-detail { background: var(--white); border: 2px solid var(--ink); border-radius: 15px; margin-top: 20px; padding: 24px; }
+.calendar-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.calendar-detail-heading h3 { margin: 0; font: 400 1.1rem var(--display); }
+.calendar-people { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.calendar-person { display: flex; gap: 12px; align-items: center; padding: 13px 0; border-top: 1px solid #1112; }
+.calendar-person > div { flex: 1; }
+.calendar-person small { display: block; font-size: .65rem; margin-top: 4px; }
+.calendar-person strong, .calendar-person b { font-size: .85rem; }
+.calendar-avatar { display: grid; place-items: center; width: 37px; height: 37px; border: 2px solid var(--ink); border-radius: 50%; background: var(--user-color); font-weight: 600; font-size: .75rem; }
+.weekly-comparison { margin-top: 24px; }
+.weekly-comparison summary { padding: 16px 0; font-weight: 600; cursor: pointer; font-size: .8rem; }
+.summary-card { border-radius: 14px; }
+.audit-row { border-radius: 12px; }
+@media (max-width: 680px) {
+  .site-header, .control-deck { padding: 20px 16px; }
+  .view-section { padding: 22px 16px 32px; }
+  .view-tabs { width: 100%; justify-content: space-between; }
+  .view-tabs .tab { padding: 10px 8px; flex: 1; font-size: .67rem; }
+  .friday-pot { grid-template-columns: 1fr 100px; padding: 20px; gap: 16px; }
+  .friday-pot .pot-copy { grid-column: 1 / -1; }
+  .friday-pot .pot-total { grid-column: 1; grid-row: 2; text-align: left; }
+  .fine-rule { margin-left: 0; }
+  .chai-jar { grid-column: 2; grid-row: 2; transform: scale(.72) rotate(-6deg); transform-origin: center; margin-left: -20px; width: 140px; height: 155px; }
+  .challenge-calendar { overflow-x: auto; grid-template-columns: repeat(7, minmax(78px, 1fr)); padding: 5px 3px 10px; }
+  .calendar-detail { padding: 16px; }
+  .calendar-people { grid-template-columns: 1fr; }
+  .calendar-detail-heading { align-items: flex-start; }
+  .calendar-detail-heading .identity-button { font-size: .6rem; padding: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-day.selected { transform: none; }
+}

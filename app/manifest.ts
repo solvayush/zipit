@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Zip My Mouth — Friday Fine",
+    name: "Zip My Mouth — Challenge Jar",
     short_name: "ZipMyMouth",
-    description: "A Friday strike scoreboard where every slip costs ₹20.",
+    description: "A weekly strike scoreboard where every slip costs ₹20.",
     start_url: "/",
     display: "standalone",
     background_color: "#f6f0e4",

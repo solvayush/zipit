@@ -1,10 +1,8 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import webpush from "web-push";
 
-import { pushSubscriptions } from "@/db/schema";
 import { getDatabase } from "@/lib/db";
 import type { UserId } from "@/lib/users";
 
@@ -36,45 +34,33 @@ function subscriptionId(endpoint: string): string {
   return createHash("sha256").update(endpoint).digest("hex");
 }
 
+type StoredPushSubscription = {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+};
+
 export async function savePushSubscription(
   userId: UserId,
   subscription: PushSubscriptionInput,
 ): Promise<void> {
-  const now = new Date().toISOString();
-  await getDatabase()
-    .insert(pushSubscriptions)
-    .values({
-      id: subscriptionId(subscription.endpoint),
-      userId,
-      endpoint: subscription.endpoint,
-      p256dh: subscription.keys.p256dh,
-      auth: subscription.keys.auth,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: pushSubscriptions.endpoint,
-      set: {
-        userId,
-        p256dh: subscription.keys.p256dh,
-        auth: subscription.keys.auth,
-        updatedAt: now,
-      },
-    });
+  await getDatabase()`
+    insert into public.push_subscriptions (id, user_id, endpoint, p256dh, auth)
+    values (${subscriptionId(subscription.endpoint)}, ${userId}, ${subscription.endpoint},
+      ${subscription.keys.p256dh}, ${subscription.keys.auth})
+    on conflict (endpoint) do update set user_id = excluded.user_id,
+      p256dh = excluded.p256dh, auth = excluded.auth, updated_at = now()
+  `;
 }
 
 export async function removePushSubscription(endpoint: string): Promise<void> {
-  await getDatabase()
-    .delete(pushSubscriptions)
-    .where(eq(pushSubscriptions.endpoint, endpoint));
+  await getDatabase()`delete from public.push_subscriptions where endpoint = ${endpoint}`;
 }
 
 export async function removeUserPushSubscription(userId: UserId, endpoint: string): Promise<void> {
-  await getDatabase()
-    .delete(pushSubscriptions)
-    .where(and(
-      eq(pushSubscriptions.userId, userId),
-      eq(pushSubscriptions.endpoint, endpoint),
-    ));
+  await getDatabase()`
+    delete from public.push_subscriptions where user_id = ${userId} and endpoint = ${endpoint}
+  `;
 }
 
 function isGone(error: unknown): boolean {
@@ -93,14 +79,14 @@ type PushMessageBuilder = (input: PushMessageInput) => PushMessage;
 const STRIKE_MESSAGES: PushMessageBuilder[] = [
   ({ targetName, reporterName }) => ({
     title: `The swear jar heard that, ${targetName} 👀`,
-    body: `${reporterName} caught the slip. The Friday chai fund is ₹20 stronger.`,
+    body: `${reporterName} caught the slip. The chai fund is ₹20 stronger.`,
   }),
   ({ targetName, reporterName }) => ({
     title: `${targetName} just sponsored the chai ☕`,
     body: `${reporterName} pressed the button. Your vocabulary donated ₹20.`,
   }),
   ({ targetName, reporterName }) => ({
-    title: `Breaking: ${targetName} funds Friday snacks 🥟`,
+    title: `Breaking: ${targetName} funds the snacks 🥟`,
     body: `${reporterName} filed the report. The samosa budget says thank you.`,
   }),
   ({ targetName, reporterName }) => ({
@@ -143,10 +129,10 @@ export async function sendTargetPush(input: {
 }): Promise<void> {
   if (!configureWebPush()) return;
 
-  const subscriptions = await getDatabase()
-    .select()
-    .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.userId, input.targetUserId));
+  const subscriptions = await getDatabase()<StoredPushSubscription[]>`
+    select endpoint, p256dh, auth from public.push_subscriptions
+    where user_id = ${input.targetUserId}
+  `;
 
   const message = pushMessage(input.action, input.eventId, input);
   const payload = JSON.stringify({

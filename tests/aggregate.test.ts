@@ -72,3 +72,34 @@ describe("strike aggregation", () => {
     expect(summary.users.find((row) => row.user_id === "rishabh")?.cleanest_streak).toBe(5);
   });
 });
+
+describe("recovered scoreboard counts", () => {
+  const recovered = [
+    { date: "2026-08-21", user_id: "akash" as const, count: 4, latest_event_id: "missing" },
+    { date: "2026-08-28", user_id: "akash" as const, count: 2, latest_event_id: null },
+  ];
+
+  it("adds missing counts and prefers an available latest event", () => {
+    const available = [event("available", "akash", "2026-08-21")];
+    expect(aggregateDay(available, "2026-08-21", recovered).counts[0]).toEqual({
+      user_id: "akash", count: 5, latest_event_id: "available",
+    });
+    expect(aggregateDay([], "2026-08-21", recovered).counts[0]).toEqual({
+      user_id: "akash", count: 4, latest_event_id: "missing",
+    });
+  });
+
+  it("includes recovered days in weekly totals and summary streaks through the requested day", () => {
+    expect(aggregateWeek([], "2026-08-17", recovered).users[0].total).toBe(4);
+    const summary = aggregateSummary([], "2026-08-24", recovered);
+    expect(summary.challenge_start).toBe("2026-08-21");
+    expect(summary.users[0]).toEqual({ user_id: "akash", total: 4, cleanest_streak: 3 });
+  });
+
+  it("keeps recovered counts when an available event is reversed", () => {
+    const strike = event("available", "akash", "2026-08-21");
+    const undo = { ...event("undo:available:one", "akash", "2026-08-21"), reversal_of: "available" };
+    expect(aggregateDay([strike, undo], "2026-08-21", recovered).counts[0].count).toBe(4);
+    expect(activeEvents([strike, undo])).toEqual([]);
+  });
+});

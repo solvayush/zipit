@@ -4,7 +4,8 @@ import { requireReporter } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { createUndoEvent } from "@/lib/events";
 import { todayInTimeZone } from "@/lib/dates";
-import { isChallengeFriday } from "@/lib/game";
+import { isChallengeDay } from "@/lib/game";
+import { getChallengeWeekday } from "@/lib/settings";
 import { sendTargetPush } from "@/lib/push";
 import { findUser } from "@/lib/users";
 
@@ -35,9 +36,15 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid strike id" }, { status: 400 });
   }
   const actionDate = todayInTimeZone();
-  if (!isChallengeFriday(actionDate)) {
+  let weekday: number;
+  try {
+    weekday = await getChallengeWeekday();
+  } catch (error) {
+    return apiError(error);
+  }
+  if (!isChallengeDay(actionDate, weekday)) {
     return NextResponse.json(
-      { error: "The Friday Fine jar only allows undo on Friday." },
+      { error: "The jar allows undo only on the current challenge day." },
       { status: 400 },
     );
   }

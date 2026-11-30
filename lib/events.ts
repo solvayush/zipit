@@ -1,43 +1,44 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { asc, desc } from "drizzle-orm";
 
-import { strikeEvents, type StrikeEventRow } from "@/db/schema";
-import { getDatabase, getSqlClient } from "@/lib/db";
+import { getDatabase } from "@/lib/db";
 import type { StrikeEvent } from "@/lib/types";
 import { isUserId } from "@/lib/users";
 
-function toEvent(row: StrikeEventRow): StrikeEvent {
-  if (!isUserId(row.userId)) {
-    throw new Error(`Stored strike has an unknown user_id: ${row.userId}`);
-  }
+type EventRow = Omit<StrikeEvent, "created_at"> & { created_at: Date | string };
 
+function toEvent(row: EventRow): StrikeEvent {
+  if (!isUserId(row.user_id)) {
+    throw new Error(`Stored strike has an unknown user_id: ${row.user_id}`);
+  }
   return {
     id: row.id,
-    user_id: row.userId,
-    date: row.eventDate,
-    reported_by: row.reportedBy,
-    reported_by_email: row.reportedByEmail,
-    created_at: row.createdAt,
-    reversal_of: row.reversalOf,
+    user_id: row.user_id,
+    date: row.date,
+    reported_by: row.reported_by,
+    reported_by_email: row.reported_by_email ?? null,
+    created_at: new Date(row.created_at).toISOString(),
+    reversal_of: row.reversal_of ?? null,
   };
 }
 
 export async function readEvents(): Promise<StrikeEvent[]> {
-  const rows = await getDatabase()
-    .select()
-    .from(strikeEvents)
-    .orderBy(asc(strikeEvents.createdAt));
+  const rows = await getDatabase()<EventRow[]>`
+    select id, user_id, event_date::text as date, reported_by, reported_by_email,
+      created_at, reversal_of
+    from public.strike_events order by created_at, id
+  `;
   return rows.map(toEvent);
 }
 
 export async function readAuditEvents(limit = 200): Promise<StrikeEvent[]> {
-  const rows = await getDatabase()
-    .select()
-    .from(strikeEvents)
-    .orderBy(desc(strikeEvents.createdAt))
-    .limit(Math.min(Math.max(limit, 1), 200));
+  const rows = await getDatabase()<EventRow[]>`
+    select id, user_id, event_date::text as date, reported_by, reported_by_email,
+      created_at, reversal_of
+    from public.strike_events order by created_at desc, id desc
+    limit ${Math.min(Math.max(limit, 1), 200)}
+  `;
   return rows.map(toEvent);
 }
 
@@ -59,26 +60,13 @@ export function createStrikeEvent(input: {
 }
 
 export async function appendEvent(event: StrikeEvent): Promise<void> {
-  await getDatabase().insert(strikeEvents).values({
-    id: event.id,
-    userId: event.user_id,
-    eventDate: event.date,
-    reportedBy: event.reported_by,
-    reportedByEmail: event.reported_by_email ?? null,
-    createdAt: event.created_at,
-    reversalOf: event.reversal_of ?? null,
-  });
+  await getDatabase()`
+    insert into public.strike_events
+      (id, user_id, event_date, reported_by, reported_by_email, created_at, reversal_of)
+    values (${event.id}, ${event.user_id}, ${event.date}, ${event.reported_by},
+      ${event.reported_by_email ?? null}, ${event.created_at}, ${event.reversal_of ?? null})
+  `;
 }
-
-type RawStrikeEvent = {
-  id: string;
-  user_id: string;
-  event_date: string;
-  reported_by: string;
-  reported_by_email: string | null;
-  created_at: string;
-  reversal_of: string | null;
-};
 
 export async function createUndoEvent(input: {
   targetId: string;
@@ -86,35 +74,19 @@ export async function createUndoEvent(input: {
   reportedBy: string;
   reportedByEmail: string;
 }): Promise<StrikeEvent | null> {
-  const undoId = `undo:${input.targetId}:${randomUUID()}`;
-  const sql = getSqlClient();
-  const rows = await sql`
-    insert into strike_events (
-      id, user_id, event_date, reported_by, reported_by_email, created_at, reversal_of
-    )
-    select
-      ${undoId}, target.user_id, target.event_date, ${input.reportedBy},
-      ${input.reportedByEmail}, now(), target.id
-    from strike_events as target
-    where target.id = ${input.targetId}
-      and target.event_date = ${input.actionDate}
+  // The partial unique index chooses one winner for concurrent reversals.
+  const rows = await getDatabase()<EventRow[]>`
+    insert into public.strike_events
+      (id, user_id, event_date, reported_by, reported_by_email, reversal_of)
+    select ${`undo:${input.targetId}:${randomUUID()}`}, target.user_id, target.event_date,
+      ${input.reportedBy}, ${input.reportedByEmail}, target.id
+    from public.strike_events target
+    where target.id = ${input.targetId} and target.event_date = ${input.actionDate}
       and target.reversal_of is null
-      and not exists (
-        select 1 from strike_events as reversal where reversal.reversal_of = target.id
-      )
+      and not exists (select 1 from public.strike_events reversal where reversal.reversal_of = target.id)
     on conflict do nothing
-    returning id, user_id, event_date, reported_by, reported_by_email, created_at, reversal_of
-  ` as unknown as RawStrikeEvent[];
-
-  const row = rows[0];
-  if (!row || !isUserId(row.user_id)) return null;
-  return {
-    id: row.id,
-    user_id: row.user_id,
-    date: row.event_date,
-    reported_by: row.reported_by,
-    reported_by_email: row.reported_by_email,
-    created_at: new Date(row.created_at).toISOString(),
-    reversal_of: row.reversal_of,
-  };
+    returning id, user_id, event_date::text as date, reported_by, reported_by_email,
+      created_at, reversal_of
+  `;
+  return rows[0] ? toEvent(rows[0]) : null;
 }

@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { aggregateWeek } from "@/lib/aggregate";
+import { readWeek } from "@/lib/scoreboard-reads";
 import { apiError } from "@/lib/api";
 import { isDateString, mondayOf } from "@/lib/dates";
 import { rateLimit } from "@/lib/rate-limit";
-import { readEvents } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return NextResponse.json(aggregateWeek(await readEvents(), start));
+    return NextResponse.json(await readWeek(start));
   } catch (error) {
     return apiError(error);
   }

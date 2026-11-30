@@ -8,6 +8,13 @@ import type {
 } from "@/lib/types";
 import { USERS, type UserId } from "@/lib/users";
 
+export type RecoveredCount = {
+  date: string;
+  user_id: UserId;
+  count: number;
+  latest_event_id: string | null;
+};
+
 const UNDO_PREFIX = "undo:";
 
 export function getUndoTarget(id: string): string | null {
@@ -27,7 +34,11 @@ export function activeEvents(events: StrikeEvent[]): StrikeEvent[] {
   );
 }
 
-export function aggregateDay(events: StrikeEvent[], date: string): DailyResponse {
+export function aggregateDay(
+  events: StrikeEvent[],
+  date: string,
+  recovered: RecoveredCount[] = [],
+): DailyResponse {
   const byUser = new Map<UserId, StrikeEvent[]>();
   for (const event of activeEvents(events)) {
     if (event.date !== date) continue;
@@ -42,17 +53,22 @@ export function aggregateDay(events: StrikeEvent[], date: string): DailyResponse
     for (const event of userEvents) {
       if (!latest || event.created_at > latest.created_at) latest = event;
     }
+    const baseline = recovered.find((row) => row.date === date && row.user_id === user.id);
     return {
       user_id: user.id,
-      count: userEvents.length,
-      latest_event_id: latest?.id ?? null,
+      count: userEvents.length + (baseline?.count ?? 0),
+      latest_event_id: latest?.id ?? baseline?.latest_event_id ?? null,
     };
   });
 
   return { date, counts };
 }
 
-export function aggregateWeek(events: StrikeEvent[], start: string): WeekResponse {
+export function aggregateWeek(
+  events: StrikeEvent[],
+  start: string,
+  recovered: RecoveredCount[] = [],
+): WeekResponse {
   const dates = weekDates(start);
   const dateSet = new Set(dates);
   const counts = new Map<string, number>();
@@ -61,6 +77,12 @@ export function aggregateWeek(events: StrikeEvent[], start: string): WeekRespons
     if (!dateSet.has(event.date)) continue;
     const key = `${event.user_id}:${event.date}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  for (const row of recovered) {
+    if (!dateSet.has(row.date)) continue;
+    const key = `${row.user_id}:${row.date}`;
+    counts.set(key, (counts.get(key) ?? 0) + row.count);
   }
 
   return {
@@ -82,27 +104,35 @@ export function aggregateWeek(events: StrikeEvent[], start: string): WeekRespons
 export function aggregateSummary(
   events: StrikeEvent[],
   through = todayInTimeZone(),
+  recovered: RecoveredCount[] = [],
 ): SummaryResponse {
   const active = activeEvents(events).filter((event) => event.date <= through);
+  const recoveredThrough = recovered.filter((row) => row.date <= through && row.count > 0);
   const configuredStart = process.env.CHALLENGE_START_DATE;
   const earliestEvent = active.reduce<string | null>(
     (earliest, event) => (!earliest || event.date < earliest ? event.date : earliest),
     null,
   );
-  const challengeStart = configuredStart || earliestEvent;
+  const earliestRecovered = recoveredThrough.reduce<string | null>(
+    (earliest, row) => (!earliest || row.date < earliest ? row.date : earliest),
+    null,
+  );
+  const earliest = [earliestEvent, earliestRecovered].filter((date) => date !== null).sort()[0] ?? null;
+  const challengeStart = configuredStart || earliest;
 
   return {
     challenge_start: challengeStart,
     through,
     users: USERS.map((user) => {
+      const userRecovered = recoveredThrough.filter((row) => row.user_id === user.id);
       const datesWithStrikes = new Set(
         active
           .filter((event) => event.user_id === user.id)
-          .map((event) => event.date),
+          .map((event) => event.date)
+          .concat(userRecovered.map((row) => row.date)),
       );
-      const total = datesWithStrikes.size
-        ? active.filter((event) => event.user_id === user.id).length
-        : 0;
+      const total = active.filter((event) => event.user_id === user.id).length
+        + userRecovered.reduce((sum, row) => sum + row.count, 0);
 
       let cleanestStreak = 0;
       let currentStreak = 0;

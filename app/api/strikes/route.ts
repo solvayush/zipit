@@ -1,12 +1,13 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { aggregateDay } from "@/lib/aggregate";
+import { readDay } from "@/lib/scoreboard-reads";
 import { apiError } from "@/lib/api";
 import { requireReporter } from "@/lib/auth";
 import { isDateString, isFutureDate } from "@/lib/dates";
 import { rateLimit } from "@/lib/rate-limit";
-import { appendEvent, createStrikeEvent, readEvents } from "@/lib/events";
+import { appendEvent, createStrikeEvent } from "@/lib/events";
+import { getChallengeWeekday } from "@/lib/settings";
 import { canLogStrikeOnDate } from "@/lib/game";
 import { sendTargetPush } from "@/lib/push";
 import { findUser, isUserId } from "@/lib/users";
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return NextResponse.json(aggregateDay(await readEvents(), date));
+    return NextResponse.json(await readDay(date));
   } catch (error) {
     return apiError(error);
   }
@@ -64,9 +65,15 @@ export async function POST(request: NextRequest) {
   if (isFutureDate(parsed.data.date)) {
     return NextResponse.json({ error: "Future dates are not allowed" }, { status: 400 });
   }
-  if (!canLogStrikeOnDate(parsed.data.date)) {
+  let weekday: number;
+  try {
+    weekday = await getChallengeWeekday();
+  } catch (error) {
+    return apiError(error);
+  }
+  if (!canLogStrikeOnDate(parsed.data.date, undefined, weekday)) {
     return NextResponse.json(
-      { error: "The Friday Fine jar only accepts strikes on the current Friday." },
+      { error: "The jar accepts strikes only on the current challenge day." },
       { status: 400 },
     );
   }

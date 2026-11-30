@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationControl } from "@/components/notification-control";
-import { authClient } from "@/lib/auth-client";
+import { getAuthClient } from "@/lib/auth-client";
 import { addDays, mondayOf } from "@/lib/dates";
 import {
   canLogStrikeOnDate,
   fineForStrikes,
-  isChallengeFriday,
-  nextChallengeFriday,
+  isChallengeDay,
+  nextChallengeDay,
   STRIKE_FINE_RUPEES,
+  WEEKDAYS,
 } from "@/lib/game";
 import type {
   AuditResponse,
@@ -26,6 +27,7 @@ type View = "daily" | "weekly" | "all-time" | "audit";
 type PendingAction = { userId: UserId; kind: "add" | "undo" } | null;
 type SessionUser = { id: UserId; name: string };
 type SessionResponse = {
+  admin: boolean;
   authenticated: boolean;
   allowed: boolean;
   email: string | null;
@@ -131,9 +133,9 @@ function SignInModal({
     setSubmitting(true);
     setError(null);
     try {
-      const result = await authClient.signIn.social({
+      const result = await getAuthClient().auth.signInWithOAuth({
         provider: "google",
-        callbackURL: "/",
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
       if (result.error) throw new Error(result.error.message || "Google sign-in failed.");
     } catch (requestError) {
@@ -146,7 +148,7 @@ function SignInModal({
     setSubmitting(true);
     setError(null);
     try {
-      const result = await authClient.signOut();
+      const result = await getAuthClient().auth.signOut({ scope: "local" });
       if (result.error) throw new Error(result.error.message || "Sign-out failed.");
       await onSessionChanged();
     } catch (requestError) {
@@ -213,11 +215,13 @@ export function ChallengeDashboard({
   today,
   initialData,
   initialNotice,
+  initialWeekday,
 }: {
   users: readonly ChallengeUser[];
   today: string;
   initialData: DailyResponse;
   initialNotice: string | null;
+  initialWeekday: number | null;
 }) {
   const [view, setView] = useState<View>("daily");
   const [selectedDate, setSelectedDate] = useState(today);
@@ -228,6 +232,7 @@ export function ChallengeDashboard({
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
   const [session, setSession] = useState<SessionResponse>({
+    admin: false,
     authenticated: false,
     allowed: false,
     email: null,
@@ -235,6 +240,11 @@ export function ChallengeDashboard({
   });
   const [sessionLoading, setSessionLoading] = useState(true);
   const [showReporterModal, setShowReporterModal] = useState(false);
+  const settingsRevision = useRef(0);
+  const [challengeWeekday, setChallengeWeekday] = useState(initialWeekday);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [weekdayDraft, setWeekdayDraft] = useState(initialWeekday ?? 5);
   const [notice, setNotice] = useState<string | null>(initialNotice);
   const cachedDay = useScoreboardStore((state) => state.days[selectedDate]);
   const putDay = useScoreboardStore((state) => state.putDay);
@@ -246,15 +256,52 @@ export function ChallengeDashboard({
   const dailyFineTotal = fineForStrikes(dailyStrikeTotal);
   const weeklyStrikeTotal = week?.users.reduce((total, item) => total + item.total, 0) ?? 0;
   const allTimeStrikeTotal = summary?.users.reduce((total, item) => total + item.total, 0) ?? 0;
-  const fridayActionsOpen = canLogStrikeOnDate(selectedDate, today);
-  const nextFriday = nextChallengeFriday(today);
-  const fridayStatus = fridayActionsOpen
-    ? "THE JAR IS OPEN. EVERY SLIP COSTS ₹20 UNTIL MIDNIGHT."
-    : isChallengeFriday(today)
-      ? "THE JAR IS OPEN TODAY — JUMP BACK TO TODAY TO LOG A STRIKE."
-      : `JAR LOCKED. NEXT OPENING: ${formatLongDate(nextFriday).toUpperCase()}.`;
+  const challengeDayName = challengeWeekday === null ? "challenge day" : WEEKDAYS[challengeWeekday];
+  const challengeActionsOpen = challengeWeekday !== null && canLogStrikeOnDate(selectedDate, today, challengeWeekday);
+  const nextOpening = nextChallengeDay(today, challengeWeekday ?? 5);
+  const challengeStatus = challengeWeekday === null
+    ? "CHALLENGE SETTINGS ARE UNAVAILABLE. RELOAD TO TRY AGAIN."
+    : challengeActionsOpen
+      ? "THE JAR IS OPEN. EVERY SLIP COSTS ₹20 UNTIL MIDNIGHT."
+      : isChallengeDay(today, challengeWeekday)
+        ? "THE JAR IS OPEN TODAY — JUMP BACK TO TODAY TO LOG A STRIKE."
+        : `JAR LOCKED. NEXT OPENING: ${formatLongDate(nextOpening).toUpperCase()}.`;
 
   useEffect(() => {
+    const refreshSettings = () => {
+      const revision = ++settingsRevision.current;
+      void getJson<{ challengeWeekday: number }>("/api/settings")
+        .then((data) => { if (revision === settingsRevision.current) setChallengeWeekday(data.challengeWeekday); })
+        .catch(() => { if (revision === settingsRevision.current) setChallengeWeekday(null); });
+    };
+    refreshSettings();
+    window.addEventListener("focus", refreshSettings);
+    return () => window.removeEventListener("focus", refreshSettings);
+  }, []);
+
+  async function saveSettings() {
+    setSavingSettings(true);
+    try {
+      const data = await getJson<{ challengeWeekday: number }>("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeWeekday: weekdayDraft }),
+      });
+      settingsRevision.current++;
+      setChallengeWeekday(data.challengeWeekday);
+      setNotice(`Challenge day saved. The jar now opens every ${WEEKDAYS[data.challengeWeekday]}.`);
+      setShowAdmin(false);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save the challenge day.");
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("auth_error")) {
+      void Promise.resolve().then(() => setNotice("Google sign-in failed. Please try signing in again."));
+    }
     const requestedView = new URLSearchParams(window.location.search).get("tab");
     if (requestedView !== "audit") return;
     void Promise.resolve().then(() => {
@@ -279,10 +326,6 @@ export function ChallengeDashboard({
   }, [putDay, users]);
 
   const refreshSession = useCallback(async (): Promise<SessionResponse> => {
-    const authResult = await authClient.getSession();
-    if (authResult.error) {
-      throw new Error(authResult.error.message || "Google session could not be verified.");
-    }
     const data = await getJson<SessionResponse>("/api/session");
     setSession(data);
     return data;
@@ -290,13 +333,7 @@ export function ChallengeDashboard({
 
   useEffect(() => {
     let cancelled = false;
-    void authClient.getSession()
-      .then((authResult) => {
-        if (authResult.error) {
-          throw new Error(authResult.error.message || "Google session could not be verified.");
-        }
-        return getJson<SessionResponse>("/api/session");
-      })
+    void getJson<SessionResponse>("/api/session")
       .then((data) => {
         if (cancelled) return;
         setSession(data);
@@ -424,8 +461,8 @@ export function ChallengeDashboard({
 
   async function addStrike(userId: UserId) {
     if (pending) return;
-    if (!fridayActionsOpen) {
-      setNotice(fridayStatus);
+    if (!challengeActionsOpen) {
+      setNotice(challengeStatus);
       return;
     }
     if (!reporter) {
@@ -458,7 +495,7 @@ export function ChallengeDashboard({
       setWeek(null);
       setSummary(null);
       setAudit(null);
-      setNotice(`The jar heard that. ${formatRupees(STRIKE_FINE_RUPEES)} just joined the Friday snack fund.`);
+      setNotice(`The jar heard that. ${formatRupees(STRIKE_FINE_RUPEES)} just joined the snack fund.`);
     } catch (error) {
       putDay(previous);
       if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
@@ -473,8 +510,8 @@ export function ChallengeDashboard({
 
   async function undoStrike(userId: UserId, eventId: string | null) {
     if (pending || !eventId || eventId.startsWith("pending-")) return;
-    if (!fridayActionsOpen) {
-      setNotice(fridayStatus);
+    if (!challengeActionsOpen) {
+      setNotice(challengeStatus);
       return;
     }
     if (!reporter) {
@@ -521,7 +558,7 @@ export function ChallengeDashboard({
         <div className="header-copy">
           <p className="eyebrow"><span aria-hidden="true">●</span> EIGHT FRIENDS. ₹20 PER SLIP.</p>
           <h1>ZIP MY<br />MOUTH!</h1>
-          <p className="lede">Every Friday, foul language funds the chai.</p>
+          <p className="lede">Every {challengeDayName}, foul language funds the chai.</p>
         </div>
         <div className="hero-stamp" aria-label="No abuse day challenge">
           <span>NO</span>
@@ -544,6 +581,12 @@ export function ChallengeDashboard({
           ))}
         </nav>
         <div className="account-controls">
+          {session.admin ? (
+            <button className="identity-button pressable" onClick={() => {
+              setWeekdayDraft(challengeWeekday ?? 5);
+              setShowAdmin(!showAdmin);
+            }} aria-expanded={showAdmin} type="button">ADMIN</button>
+          ) : null}
           <NotificationControl
             onRequireSignIn={() => setShowReporterModal(true)}
             reporterAllowed={session.allowed}
@@ -553,6 +596,20 @@ export function ChallengeDashboard({
           </button>
         </div>
       </section>
+
+      {session.admin && showAdmin ? (
+        <section className="admin-panel" aria-labelledby="admin-title">
+          <h2 id="admin-title">CHALLENGE SETTINGS</h2>
+          <p>Choose the weekly challenge day. Changes take effect immediately.</p>
+          <form onSubmit={(event) => { event.preventDefault(); void saveSettings(); }}>
+            <label htmlFor="challenge-weekday">Challenge day</label>
+            <select id="challenge-weekday" value={weekdayDraft} onChange={(event) => setWeekdayDraft(Number(event.target.value))} disabled={savingSettings}>
+              {WEEKDAYS.map((day, index) => <option value={index} key={day}>{day}</option>)}
+            </select>
+            <button className="identity-button pressable" type="submit" disabled={savingSettings}>{savingSettings ? "SAVING..." : "SAVE DAY"}</button>
+          </form>
+        </section>
+      ) : null}
 
       {notice ? (
         <div className="notice" role="status">
@@ -590,11 +647,11 @@ export function ChallengeDashboard({
             </button>
           </div>
 
-          <div className={fridayActionsOpen ? "friday-pot open" : "friday-pot locked"}>
+          <div className={challengeActionsOpen ? "friday-pot open" : "friday-pot locked"}>
             <div className="pot-copy">
-              <p className="kicker">FRIDAY FINE · {formatRupees(STRIKE_FINE_RUPEES)} PER STRIKE</p>
+              <p className="kicker">{challengeDayName.toUpperCase()} FINE · {formatRupees(STRIKE_FINE_RUPEES)} PER STRIKE</p>
               <h3>{potMood(dailyStrikeTotal)}</h3>
-              <p className="pot-rule">{fridayStatus}</p>
+              <p className="pot-rule">{challengeStatus}</p>
             </div>
             <div className="pot-total">
               <span>DAY&apos;S POT</span>
@@ -629,22 +686,22 @@ export function ChallengeDashboard({
                     <button
                       className="strike-button pressable"
                       onClick={() => void addStrike(user.id)}
-                      disabled={Boolean(pending) || !fridayActionsOpen}
+                      disabled={Boolean(pending) || !challengeActionsOpen}
                     >
                       {isPending && pending?.kind === "add"
                         ? "LOGGING..."
-                        : !fridayActionsOpen
-                          ? "FRIDAY ONLY"
+                        : !challengeActionsOpen
+                          ? `${challengeDayName.toUpperCase()} ONLY`
                           : reporter ? `+ STRIKE · ${formatRupees(STRIKE_FINE_RUPEES)}` : "SIGN IN TO ADD"}
                     </button>
                     <button
                       className="undo-button"
                       onClick={() => void undoStrike(user.id, latestEventId)}
-                      disabled={Boolean(pending) || !fridayActionsOpen || count === 0 || !latestEventId}
+                      disabled={Boolean(pending) || !challengeActionsOpen || count === 0 || !latestEventId}
                     >
                       {isPending && pending?.kind === "undo"
                         ? "UNDOING..."
-                        : !fridayActionsOpen
+                        : !challengeActionsOpen
                           ? "JAR LOCKED"
                           : reporter ? "UNDO LAST" : "SIGN IN TO UNDO"}
                     </button>

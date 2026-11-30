@@ -1,5 +1,5 @@
 import nextEnv from "@next/env";
-import { neon } from "@neondatabase/serverless";
+import postgres from "postgres";
 import { google } from "googleapis";
 
 const { loadEnvConfig } = nextEnv;
@@ -51,22 +51,30 @@ const rows = (response.data.values ?? []).flatMap((row) => {
   return [{ id, userId, date, reportedBy, createdAt, reversalOf: undoTarget(id) }];
 });
 
-const sql = neon(required("DATABASE_URL"));
-let imported = 0;
-for (const row of rows) {
-  const result = await sql`
-    insert into strike_events (
-      id, user_id, event_date, reported_by, reported_by_email, created_at, reversal_of
-    ) values (
-      ${row.id}, ${row.userId}, ${row.date}, ${row.reportedBy || "legacy"},
-      null, ${row.createdAt}, ${row.reversalOf}
-    )
-    on conflict do nothing
-    returning id
-  `;
-  imported += result.length;
+const events = rows.map(row => ({
+  id: row.id,
+  user_id: row.userId,
+  event_date: row.date,
+  reported_by: row.reportedBy || "legacy",
+  reported_by_email: null,
+  created_at: new Date(row.createdAt).toISOString(),
+  reversal_of: row.reversalOf,
+}));
+const sql = postgres(required("DATABASE_URL"), { max: 1, prepare: false });
+try {
+  const added = await sql.begin(async (transaction) => {
+    await transaction`lock table public.strike_events, public.recovered_counts in share row exclusive mode`;
+    const recovered = await transaction`select 1 from public.recovered_counts limit 1`;
+    if (recovered.length) {
+      throw new Error("Use a separate database for a full Sheet import to avoid double-counting recovered balances.");
+    }
+    if (!events.length) return 0;
+    const inserted = await transaction`
+      insert into public.strike_events ${transaction(events)} on conflict (id) do nothing returning id
+    `;
+    return inserted.length;
+  });
+  console.log(`Added ${added} of ${rows.length} Sheet events.`);
+} finally {
+  await sql.end();
 }
-
-console.log(`Sheet rows read: ${rows.length}`);
-console.log(`New rows imported: ${imported}`);
-console.log(`Already present or conflicting: ${rows.length - imported}`);

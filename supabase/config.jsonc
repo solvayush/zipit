@@ -1,0 +1,17 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "zipit",
+  "api": { "auto_expose_new_tables": false },
+  "auth": {
+    "site_url": "http://127.0.0.1:3468",
+    "additional_redirect_urls": ["http://127.0.0.1:3468/auth/callback"],
+    "external": {
+      "google": {
+        // Enable after supplying both credentials in the CLI environment.
+        "enabled": false,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+      }
+    }
+  }
+}

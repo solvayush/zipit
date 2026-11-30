@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePicker } from "./date-picker";
+import { Select } from "@base-ui/react/select";
 import { Tabs } from "@base-ui/react/tabs";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -622,9 +624,28 @@ export function ChallengeDashboard({
           <p>Choose the weekly challenge day. Changes take effect immediately.</p>
           <form onSubmit={(event) => { event.preventDefault(); void saveSettings(); }}>
             <label htmlFor="challenge-weekday">Challenge day</label>
-            <select id="challenge-weekday" value={weekdayDraft} onChange={(event) => setWeekdayDraft(Number(event.target.value))} disabled={savingSettings}>
-              {WEEKDAYS.map((day, index) => <option value={index} key={day}>{day}</option>)}
-            </select>
+            <Select.Root value={weekdayDraft} disabled={savingSettings} onValueChange={(value) => {
+              if (value !== null) setWeekdayDraft(value);
+            }}>
+              <Select.Trigger id="challenge-weekday" className="identity-button pressable weekday-trigger">
+                <Select.Value>{WEEKDAYS[weekdayDraft]}</Select.Value>
+                <Select.Icon aria-hidden="true">▾</Select.Icon>
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner sideOffset={6} alignItemWithTrigger={false} className="date-picker-position">
+                  <Select.Popup className="weekday-popup">
+                    <Select.List>
+                      {WEEKDAYS.map((day, index) => (
+                        <Select.Item key={day} value={index} className="weekday-item">
+                          <Select.ItemText>{day}</Select.ItemText>
+                          <Select.ItemIndicator aria-hidden="true">✓</Select.ItemIndicator>
+                        </Select.Item>
+                      ))}
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
             <button className="identity-button pressable" type="submit" disabled={savingSettings}>{savingSettings ? "SAVING..." : "SAVE DAY"}</button>
           </form>
         </section>
@@ -646,15 +667,7 @@ export function ChallengeDashboard({
             <div>
               <p className="kicker">DAILY SCOREBOARD</p>
               <h2 id="daily-title">{selectedDate === today ? "TODAY" : formatLongDate(selectedDate).toUpperCase()}</h2>
-              <label className="date-jump">
-                JUMP TO
-                <input
-                  type="date"
-                  value={selectedDate}
-                  max={today}
-                  onChange={(event) => changeDate(event.target.value)}
-                />
-              </label>
+              <DatePicker date={selectedDate} today={today} onSelect={changeDate} />
               {selectedDate !== today ? <button className="today-button" onClick={() => changeDate(today)}>Back to today</button> : null}
             </div>
             <button

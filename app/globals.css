@@ -451,7 +451,7 @@ h1 span { display: block; }
 .score-card { padding: 20px; border-width: 2px; gap: 18px; background: var(--white); border-top: 8px solid var(--user-color); }
 .score-card.clean::before { display: none; }
 .card-person { padding-top: 0; align-items: center; gap: 12px; }
-.avatar { width: 44px; height: 44px; border-radius: 50%; }
+.avatar { width: 44px; height: 44px; }
 .card-person h3 { font-size: 1.15rem; }
 .card-person p { font-size: 0.64rem; font-weight: 400; line-height: 1.4; }
 .count-zone { min-width: 68px; }
@@ -520,39 +520,39 @@ button:not(:disabled):hover { filter: brightness(0.96); }
 .site-header h1 { font-size: clamp(2rem, 5vw, 3.8rem); }
 .challenge-ticket { background: var(--white); transform: rotate(3deg); }
 .control-deck { position: relative; padding: 16px 32px; }
-.view-tabs { gap: 4px; background: var(--paper); padding: 5px; border: 2px solid var(--ink); border-radius: 12px; }
-.view-tabs .tab { border: 0; box-shadow: none; border-radius: 7px; background: transparent; padding: 12px 18px; }
+.view-tabs { gap: 4px; background: var(--paper); padding: 5px; border: 2px solid var(--ink); }
+.view-tabs .tab { border: 0; box-shadow: none; background: transparent; padding: 12px 18px; }
 .view-tabs .tab.active { background: var(--ink); color: var(--white); }
 .view-section { padding: 28px 32px 40px; }
-.friday-pot { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; gap: 28px; background: var(--yellow); padding: 30px; border-radius: 20px; box-shadow: 5px 5px 0 var(--ink); }
+.friday-pot { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; gap: 28px; background: var(--yellow); padding: 30px; box-shadow: 5px 5px 0 var(--ink); }
 .friday-pot .pot-copy h3 { font-size: clamp(1.3rem, 2.6vw, 2.2rem); line-height: 1.15; margin: 14px 0; }
-.jar-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 100px; background: var(--white); font-size: .7rem; font-weight: 600; }
-.jar-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+.jar-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 2px solid var(--ink); background: var(--white); font-size: .7rem; font-weight: 600; }
+.jar-status::before { content: ""; width: 7px; height: 7px; background: var(--orange); }
 .jar-status.live { background: var(--lime); }
 .jar-status.live::before { background: var(--ink); }
 .pot-total { text-align: right; }
 .friday-pot .pot-total strong { font-size: clamp(2.5rem, 5vw, 4.5rem); }
 .fine-rule { font-size: .7rem; line-height: 1.65; max-width: 260px; margin: 12px 0 0 auto; font-weight: 400; }
 .chai-jar { position: relative; width: 140px; height: 170px; transform: rotate(-6deg); margin: auto; }
-.jar-lid { display: block; width: 116px; height: 22px; margin: auto; border: 3px solid var(--ink); border-radius: 7px 7px 3px 3px; background: var(--pink); position: relative; z-index: 2; }
-.jar-glass { overflow: hidden; position: relative; width: 126px; height: 143px; border: 3px solid var(--ink); border-radius: 15px 15px 25px 25px; background: #fffdf799; margin: -2px auto 0; box-shadow: inset 8px 0 #fffdf7aa, 5px 5px 0 #11111122; }
-.jar-tea { position: absolute; inset: 38px 0 0; background: var(--orange); border-top: 3px solid var(--ink); border-radius: 40% 30% 0 0; }
-.jar-label { position: absolute; inset: 38px 14px 20px; background: var(--white); border: 2px solid var(--ink); border-radius: 8px; text-align: center; padding: 8px 0; font: 400 .65rem/1.3 var(--display); }
+.jar-lid { display: block; width: 116px; height: 22px; margin: auto; border: 3px solid var(--ink); background: var(--pink); position: relative; z-index: 2; }
+.jar-glass { overflow: hidden; position: relative; width: 126px; height: 143px; border: 3px solid var(--ink); background: #fffdf799; margin: -2px auto 0; box-shadow: inset 8px 0 #fffdf7aa, 5px 5px 0 #11111122; }
+.jar-tea { position: absolute; inset: 38px 0 0; background: var(--orange); border-top: 3px solid var(--ink); }
+.jar-label { position: absolute; inset: 38px 14px 20px; background: var(--white); border: 2px solid var(--ink); text-align: center; padding: 8px 0; font: 400 .65rem/1.3 var(--display); }
 .jar-label strong { display: block; font-size: 1.6rem; }
-.jar-coin { position: absolute; right: -14px; bottom: 0; width: 43px; height: 43px; border: 3px solid var(--ink); border-radius: 50%; background: var(--yellow); display: grid; place-items: center; font: 400 1.4rem var(--display); transform: rotate(12deg); box-shadow: 3px 3px 0 var(--ink); }
+.jar-coin { position: absolute; right: -14px; bottom: 0; width: 43px; height: 43px; border: 3px solid var(--ink); background: var(--yellow); display: grid; place-items: center; font: 400 1.4rem var(--display); transform: rotate(12deg); box-shadow: 3px 3px 0 var(--ink); }
 .score-grid { margin-top: 28px; gap: 18px; }
-.score-card { border-radius: 15px; box-shadow: 3px 3px 0 var(--ink); }
+.score-card { box-shadow: 3px 3px 0 var(--ink); }
 .score-card .count-zone { padding-top: 14px; }
-.score-card .person-fine { background: var(--yellow); border-radius: 7px; }
+.score-card .person-fine { background: var(--yellow); }
 .challenge-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 24px 0 0; gap: 8px; }
-.calendar-day { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 16px 5px; min-width: 0; background: var(--white); border: 2px solid var(--ink); border-radius: 13px; cursor: pointer; }
+.calendar-day { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 16px 5px; min-width: 0; background: var(--white); border: 2px solid var(--ink); cursor: pointer; }
 .calendar-day > span { font-size: .65rem; }
 .calendar-day > strong { font: 400 1.8rem var(--display); }
 .calendar-day > small { font-size: .58rem; padding: 3px 5px; }
-.calendar-day.is-today > strong { border-radius: 50%; background: var(--blue); padding: 3px 6px; margin: -3px -6px; }
+.calendar-day.is-today > strong { background: var(--blue); padding: 3px 6px; margin: -3px -6px; }
 .calendar-day > b { border-top: 1px solid #1112; width: 100%; padding-top: 12px; font-size: .9rem; }
 .calendar-day.selected { background: var(--yellow); box-shadow: 3px 3px 0 var(--ink); transform: translateY(-3px); }
-.calendar-detail { background: var(--white); border: 2px solid var(--ink); border-radius: 15px; margin-top: 20px; padding: 24px; }
+.calendar-detail { background: var(--white); border: 2px solid var(--ink); margin-top: 20px; padding: 24px; }
 .calendar-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .calendar-detail-heading h3 { margin: 0; font: 400 1.1rem var(--display); }
 .calendar-people { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
@@ -560,11 +560,9 @@ button:not(:disabled):hover { filter: brightness(0.96); }
 .calendar-person > div { flex: 1; }
 .calendar-person small { display: block; font-size: .65rem; margin-top: 4px; }
 .calendar-person strong, .calendar-person b { font-size: .85rem; }
-.calendar-avatar { display: grid; place-items: center; width: 37px; height: 37px; border: 2px solid var(--ink); border-radius: 50%; background: var(--user-color); font-weight: 600; font-size: .75rem; }
+.calendar-avatar { display: grid; place-items: center; width: 37px; height: 37px; border: 2px solid var(--ink); background: var(--user-color); font-weight: 600; font-size: .75rem; }
 .weekly-comparison { margin-top: 24px; }
 .weekly-comparison summary { padding: 16px 0; font-weight: 600; cursor: pointer; font-size: .8rem; }
-.summary-card { border-radius: 14px; }
-.audit-row { border-radius: 12px; }
 @media (max-width: 680px) {
   .site-header, .control-deck { padding: 20px 16px; }
   .view-section { padding: 22px 16px 32px; }
@@ -584,3 +582,20 @@ button:not(:disabled):hover { filter: brightness(0.96); }
 @media (prefers-reduced-motion: reduce) {
   .calendar-day.selected { transform: none; }
 }
+
+.date-picker-position { z-index: 20; }
+.date-picker { width: min(320px, calc(100vw - 24px)); padding: 10px; background: var(--white); border: var(--border); box-shadow: 4px 4px 0 var(--ink); }
+.date-picker-head { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; text-align: center; background: var(--yellow); border: 2px solid var(--ink); }
+.date-picker-head h2 { font: 600 .85rem var(--mono); margin: 0; }
+.date-picker-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 8px; text-align: center; font-size: .72rem; }
+.date-picker-days > span { line-height: 28px; }
+.date-picker button { min-height: 36px; border: 1px solid transparent; border-radius: 0; background: transparent; cursor: pointer; }
+.date-picker button:not(:disabled):hover { border-color: var(--ink); background: var(--yellow); }
+.date-picker button[aria-current="date"] { border-color: var(--ink); }
+.date-picker button[aria-pressed="true"] { background: var(--pink); border-color: var(--ink); font-weight: 600; }
+
+.weekday-trigger { display: inline-flex; justify-content: space-between; align-items: center; gap: 18px; min-width: 145px; }
+.weekday-popup { min-width: var(--anchor-width); max-height: var(--available-height); overflow: auto; border: var(--border); background: var(--white); box-shadow: 4px 4px 0 var(--ink); }
+.weekday-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 40px; padding: 6px 12px; cursor: pointer; }
+.weekday-item[data-selected] { background: var(--pink); font-weight: 600; }
+.weekday-item[data-highlighted] { background: var(--yellow); outline: 2px solid var(--ink); outline-offset: -2px; }

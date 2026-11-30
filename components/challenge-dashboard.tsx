@@ -337,7 +337,6 @@ export function ChallengeDashboard({
       .then((data) => {
         if (cancelled) return;
         setSession(data);
-        setShowReporterModal(!data.allowed);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -557,13 +556,13 @@ export function ChallengeDashboard({
       <header className="site-header">
         <div className="header-copy">
           <p className="eyebrow"><span aria-hidden="true">●</span> EIGHT FRIENDS. ₹20 PER SLIP.</p>
-          <h1>ZIP MY<br />MOUTH!</h1>
+          <h1>ZIP MY <span>MOUTH!</span></h1>
           <p className="lede">Every {challengeDayName}, foul language funds the chai.</p>
         </div>
-        <div className="hero-stamp" aria-label="No abuse day challenge">
-          <span>NO</span>
-          <strong>ABUSE</strong>
-          <span>DAY</span>
+        <div className="challenge-ticket">
+          <span>THE WEEKLY CHALLENGE</span>
+          <strong>{challengeDayName}</strong>
+          <span>{formatRupees(STRIKE_FINE_RUPEES)} per slip</span>
         </div>
       </header>
 
@@ -576,7 +575,7 @@ export function ChallengeDashboard({
               onClick={() => selectView(tab)}
               aria-pressed={view === tab}
             >
-              {tab === "all-time" ? "ALL TIME" : tab === "audit" ? "AUDIT TRAIL" : tab.toUpperCase()}
+              {tab === "all-time" ? "ALL TIME" : tab === "audit" ? "HISTORY" : tab.toUpperCase()}
             </button>
           ))}
         </nav>
@@ -592,7 +591,7 @@ export function ChallengeDashboard({
             reporterAllowed={session.allowed}
           />
           <button className="identity-button pressable" disabled={sessionLoading} onClick={() => setShowReporterModal(true)}>
-            {sessionLoading ? "CHECKING REPORTER..." : reporterName ? <>REPORTING AS <strong>{reporterName}</strong> ↗</> : "SIGN IN TO REPORT ↗"}
+            {sessionLoading ? "CHECKING..." : reporterName ? <><strong>{reporterName}</strong> ↗</> : "SIGN IN ↗"}
           </button>
         </div>
       </section>
@@ -625,7 +624,7 @@ export function ChallengeDashboard({
               <NavIcon direction="left" />
             </button>
             <div>
-              <p className="kicker">DAILY DAMAGE</p>
+              <p className="kicker">DAILY SCOREBOARD</p>
               <h2 id="daily-title">{selectedDate === today ? "TODAY" : formatLongDate(selectedDate).toUpperCase()}</h2>
               <label className="date-jump">
                 JUMP TO
@@ -636,6 +635,7 @@ export function ChallengeDashboard({
                   onChange={(event) => changeDate(event.target.value)}
                 />
               </label>
+              {selectedDate !== today ? <button className="today-button" onClick={() => changeDate(today)}>Back to today</button> : null}
             </div>
             <button
               className="square-button pressable"
@@ -661,7 +661,7 @@ export function ChallengeDashboard({
           </div>
 
           <div className="score-grid" aria-busy={loading}>
-            {orderedDaily.map(({ user, count, latestEventId }, rank) => {
+            {orderedDaily.map(({ user, count, latestEventId }) => {
               const isPending = pending?.userId === user.id;
               return (
                 <article
@@ -669,12 +669,11 @@ export function ChallengeDashboard({
                   key={user.id}
                   style={{ "--user-color": user.color } as React.CSSProperties}
                 >
-                  <div className="rank-tag">#{rank + 1}</div>
                   <div className="card-person">
                     <div className="avatar" aria-hidden="true">{personInitials(user.name)}</div>
                     <div>
                       <h3>{user.name}</h3>
-                      <p>{count === 0 ? "WALLET SAFE" : count === 1 ? "CHAI TAX ACTIVATED" : "OFFICIAL JAR SPONSOR"}</p>
+                      <p>{count === 0 ? "Clean sheet" : "Into the chai fund"}</p>
                     </div>
                   </div>
                   <div className="count-zone">
@@ -682,30 +681,26 @@ export function ChallengeDashboard({
                     <span className="strike-label">STRIKES</span>
                     <strong className="person-fine">{formatRupees(fineForStrikes(count))} DUE</strong>
                   </div>
-                  <div className="card-actions">
+                  {challengeActionsOpen ? <div className="card-actions">
                     <button
                       className="strike-button pressable"
                       onClick={() => void addStrike(user.id)}
-                      disabled={Boolean(pending) || !challengeActionsOpen}
+                      disabled={Boolean(pending)}
                     >
                       {isPending && pending?.kind === "add"
                         ? "LOGGING..."
-                        : !challengeActionsOpen
-                          ? `${challengeDayName.toUpperCase()} ONLY`
-                          : reporter ? `+ STRIKE · ${formatRupees(STRIKE_FINE_RUPEES)}` : "SIGN IN TO ADD"}
+                        : reporter ? `+ STRIKE · ${formatRupees(STRIKE_FINE_RUPEES)}` : "SIGN IN TO ADD"}
                     </button>
                     <button
                       className="undo-button"
                       onClick={() => void undoStrike(user.id, latestEventId)}
-                      disabled={Boolean(pending) || !challengeActionsOpen || count === 0 || !latestEventId}
+                      disabled={Boolean(pending) || count === 0 || !latestEventId}
                     >
                       {isPending && pending?.kind === "undo"
                         ? "UNDOING..."
-                        : !challengeActionsOpen
-                          ? "JAR LOCKED"
-                          : reporter ? "UNDO LAST" : "SIGN IN TO UNDO"}
+                        : reporter ? "UNDO LAST" : "SIGN IN TO UNDO"}
                     </button>
-                  </div>
+                  </div> : null}
                 </article>
               );
             })}

@@ -599,3 +599,5 @@ button:not(:disabled):hover { filter: brightness(0.96); }
 .weekday-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 40px; padding: 6px 12px; cursor: pointer; }
 .weekday-item[data-selected] { background: var(--pink); font-weight: 600; }
 .weekday-item[data-highlighted] { background: var(--yellow); outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.bets-preview-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; background: var(--yellow); }

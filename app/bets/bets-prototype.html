@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zipit · Bets prototype</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffbea;color:#191916;font:16px system-ui,sans-serif}header{border-bottom:2px solid;background:#ffe34e}nav,main{max-width:990px;margin:auto;padding:16px 24px}nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap}button{font:inherit;font-weight:750;background:white;border:2px solid #191916;padding:9px 13px;cursor:pointer;color:inherit}button[aria-current=true],.primary{background:#ffe34e;box-shadow:3px 3px #191916}button:focus-visible{outline:3px solid #514ae1;outline-offset:3px}.brand{font-size:28px;font-weight:950;margin-right:auto}.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:24px 0}.hero h1{font-size:clamp(42px,8vw,74px);letter-spacing:-.075em;margin:0;line-height:1}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{background:#fff;border:2px solid;padding:20px}.card:nth-child(2n){background:#ece5ff}.card h2{margin:8px 0;font-size:24px;line-height:1.1}.card p{line-height:1.5}.eyebrow{font-weight:800;font-size:13px}small{font-weight:650}.list .cards{grid-template-columns:1fr;gap:0}.list .card{display:grid;grid-template-columns:1fr auto;align-items:center}.list .card+.card{border-top:0}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px}.split .cards{grid-template-columns:1fr}.split .card h2{font-size:19px}.details{border:2px solid;background:#fff;padding:24px}.details h2{font-size:32px;margin:10px 0;line-height:1.05}.details p{line-height:1.5}.details footer{display:flex;flex-wrap:wrap;gap:8px}.switch{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#191916;color:white;padding:6px;white-space:nowrap}.switch button{background:white;color:#191916;padding:4px 10px}main{padding-bottom:86px}label{display:grid;gap:4px;margin:12px 0;font-weight:700}input,select,textarea{font:inherit;padding:8px;background:white;border:1px solid;min-width:0}dialog{width:min(92vw,540px);max-height:90vh;border:2px solid;padding:20px}dialog::backdrop{background:#19191688}dialog h2{margin-top:0}@media(max-width:640px){nav,main{padding-inline:14px}.cards,.split{grid-template-columns:1fr}.split .details{order:-1}.hero{margin:20px 0}.card,.details{padding:15px}.switch{font-size:13px}}
+.score-link{color:inherit;font-weight:750;text-underline-offset:4px}fieldset{margin:12px 0;border:1px solid}fieldset label{display:flex;align-items:center;font-weight:500;margin:8px 0}.sign-in-link{display:inline-block;padding:9px 13px;border:2px solid;background:#ffe34e;color:inherit;font-weight:750}
+</style>
+<header><nav aria-label="Zipit"><span class="brand">ZIPIT.</span><a href="/" class="score-link">Scoreboard</a><button data-page="bets">Bets</button></nav></header>
+<main id="main"></main>
+<div class="switch" aria-label="Prototype layout"><button data-cycle="-1" aria-label="Previous layout">←</button><span id="layout"></span><button data-cycle="1" aria-label="Next layout">→</button></div>
+<dialog id="raise"><form id="create">
+<h2>Raise a bet</h2>
+<label>What’s the bet?<input name="title" required maxlength="100"></label>
+<label>Who can take part?<select name="type"><option>Just me</option><option>Challenge someone</option><option>Open to the group</option></select></label>
+<fieldset id="people" hidden>
+<legend>People in this bet</legend>
+<div id="participant-options"></div>
+</fieldset>
+<label>Deadline<input type="date" name="due" required></label>
+<label>Stake<input name="stake" required placeholder="₹200, a coffee, or bragging rights"></label>
+<label>What counts as a result, and who owes what?<textarea name="terms" required></textarea></label>
+<button type="button" id="cancel">Cancel</button> <button class="primary">Publish sample bet</button>
+</form></dialog>
+<script>
+const {user,roster}=/* BETS_CONFIG */ null ?? {user:null,roster:[]};
+const bets=[
+ {title:'Get a written job offer',type:'Just me',owner:'You',due:'2027-01-31',stake:'₹500 to the chai jar',terms:'A written job offer received by 31 January counts as success. If you miss the deadline, you owe ₹500 to the chai jar.',status:'Awaiting outcome',mine:true},
+ {title:'Beat Ayush at badminton',type:'Challenge someone',owner:'Neha',due:'2026-12-12',stake:'₹200 to the winner',terms:'Winner of Saturday’s best-of-three match gets ₹200 from the other player. If the match is cancelled, nobody owes anything.',status:'Your response needed',mine:true},
+ {title:'Pick the winner of Friday’s match',type:'Open to the group',owner:'Riya',due:'2026-12-11',stake:'Bragging rights',terms:'Pick a team before kickoff. The result at full time settles the bet.',status:'Open'},
+ {title:'Guess the lunch bill within ₹50',type:'Open to the group',owner:'Riya',due:'2026-12-05',stake:'Bragging rights',terms:'Closest guess to the final receipt wins.',status:'Settled',result:'Riya won.'}
+];
+const names=['Card wall','Compact list','List and detail'];
+const params=new URLSearchParams(location.search);
+let variant=Math.max(0,['A','B','C'].indexOf(params.get('variant')));
+let page='bets',tab='Open',selected=null;
+const main=document.querySelector('#main'),dialog=document.querySelector('#raise'),form=document.querySelector('#create');
+const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const date=value=>new Date(value+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const chips=['Open','My bets','Settled'];
+function card(bet){
+ const label=bet.status==='Your response needed'?'Review challenge':'View bet';
+ return `<article class="card"><div><span class="eyebrow">${bet.type} · ${bet.status}</span><h2>${escape(bet.title)}</h2><p>${escape(bet.stake)} · Due ${date(bet.due)}</p></div><div><button data-bet="${bets.indexOf(bet)}">${label}<span class="sr"></span></button></div></article>`;
+}
+function detail(bet){
+ const actions=user?{
+  'Your response needed':'<button data-action="Accepted">Accept challenge</button><button data-action="Declined">Decline</button>',
+  'Awaiting outcome':'<button data-action="Met">Mark met</button><button data-action="Missed">Mark missed</button>',
+  'Open':'<button data-action="Team A">Pick Team A</button><button data-action="Team B">Pick Team B</button>'
+ }:{};
+ return `<section class="details"><small>${bet.type} · ${bet.status}</small><h2>${escape(bet.title)}</h2><p>Raised by ${escape(bet.owner)} · Due ${date(bet.due)}</p><p><strong>Stake</strong><br>${escape(bet.stake)}</p>${bet.people?.length?`<p><strong>People in this bet</strong><br>${bet.people.map(escape).join(', ')}</p>`:''}<p><strong>Terms</strong><br>${escape(bet.terms)}</p>${bet.result?'<p role="status">'+escape(bet.result)+'</p>':''}<footer>${actions[bet.status]??''}</footer></section>`;
+}
+function render(){
+ document.querySelector('#layout').textContent='Prototype · '+names[variant];
+ document.querySelectorAll('nav button').forEach(button=>button.setAttribute('aria-current',button.dataset.page===page));
+ const raise=user
+  ?'<button class="primary" data-raise>Raise a bet</button>'
+  :'<a class="sign-in-link" href="/">Sign in to raise a bet</a>';
+ if(page==='score'){
+  main.innerHTML=`<div class="hero"><h1>Scoreboard</h1></div><section class="card"><h2>Chai jar</h2><p>₹120 recorded this week</p></section><div class="hero"><h2>Bets</h2>${raise}</div><div class="cards">${[bets[1],bets[0]].map(card).join('')}</div><p><button data-page="bets">See all bets</button></p>`;
+  return;
+ }
+ const visible=bets.filter(bet=>tab==='Settled'?bet.status==='Settled':tab==='My bets'?bet.mine:!['Settled','Declined'].includes(bet.status));
+ const cards=`<div class="cards">${visible.map(card).join('')||'<p>No bets here yet.</p>'}</div>`;
+ const tabs=`<div class="tabs" aria-label="Filter bets">${chips.map(chip=>`<button data-tab="${chip}" aria-current="${chip===tab}">${chip}</button>`).join('')}</div>`;
+ const bet=selected===null?null:bets[selected];
+ const content=variant===2?`<div class="split">${cards}${bet||visible.length?detail(bet??visible[0]):''}</div>`:bet?`<p><button data-back>← All bets</button></p>${detail(bet)}`:`<div class="${variant===1?'list':''}">${cards}</div>`;
+ main.innerHTML=`<div class="hero"><h1>Bets</h1>${raise}</div>${tabs}${content}`;
+}
+function cycle(step){
+ variant=(variant+step+names.length)%names.length;
+ const url=new URL(location.href);url.searchParams.set('variant',['A','B','C'][variant]);history.replaceState(null,'',url);render();
+}
+document.addEventListener('click',event=>{
+ const data=event.target.closest('button')?.dataset;
+ if(!data)return;
+ if(data.cycle){cycle(Number(data.cycle));return;}
+ if(data.raise!==undefined){if(user)dialog.showModal();return;}
+ if(data.page){page=data.page;selected=null;}
+ if(data.tab){tab=data.tab;selected=null;}
+ if(data.bet!==undefined){page='bets';selected=Number(data.bet);}
+ if(data.back!==undefined)selected=null;
+ if(data.action && user){
+  const bet=selected===null?bets.find(item=>tab==='My bets'?item.mine:tab==='Settled'?item.status==='Settled':!['Settled','Declined'].includes(item.status)):bets[selected];
+  selected=bets.indexOf(bet);bet.mine=true;
+  if(['Met','Missed'].includes(data.action)){bet.status='Settled';bet.result=data.action==='Missed'?'Missed. Recorded stake: '+bet.stake+'.':'Met. Nothing owed.';}
+  else{bet.status=['Team A','Team B'].includes(data.action)?'Joined':data.action;bet.result=bet.status==='Joined'?'You picked '+data.action+'.':'';}
+ }
+ render();
+});
+document.addEventListener('keydown',event=>{
+ if(dialog.open||event.target.matches('input,textarea,select,[contenteditable]'))return;
+ if(event.key==='ArrowRight'||event.key==='ArrowLeft')cycle(event.key==='ArrowRight'?1:-1);
+});
+const people=document.querySelector('#people');
+const options=document.querySelector('#participant-options');
+function renderPeople(){
+ const type=form.elements.type.value;
+ const challenge=type==='Challenge someone';
+ people.hidden=type==='Just me';
+ people.querySelector('legend').textContent=challenge?'Who are you challenging?':'Invite people (optional)';
+ options.innerHTML=people.hidden?'':roster.map(member=>`<label><input type="${challenge?'radio':'checkbox'}" name="participant" value="${escape(member.id)}" ${challenge?'required':''}> ${escape(member.name)}</label>`).join('');
+}
+form.elements.type.onchange=renderPeople;
+document.querySelector('#cancel').onclick=()=>dialog.close();
+form.onsubmit=event=>{
+ event.preventDefault();
+ if(!user)return;
+ const formData=new FormData(form);
+ const bet=Object.fromEntries(formData);
+ const participantIds=new Set(formData.getAll('participant'));
+ const selectedPeople=roster.filter(member=>participantIds.has(member.id)).map(member=>member.name);
+ if(bet.type==='Challenge someone'&&selectedPeople.length!==1)return;
+ bets.unshift({
+  title:bet.title,type:bet.type,due:bet.due,stake:bet.stake,terms:bet.terms,
+  people:[user.name,...selectedPeople],owner:user.name,mine:true,
+  status:bet.type==='Just me'?'Awaiting outcome':bet.type==='Challenge someone'?'Invite pending':'Open'
+ });
+ dialog.close();form.reset();renderPeople();page='bets';tab='My bets';selected=0;render();
+};
+render();
+</script>
+</html>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { DatePicker } from "./date-picker";
 import { Select } from "@base-ui/react/select";
 import { Tabs } from "@base-ui/react/tabs";
@@ -601,6 +602,9 @@ export function ChallengeDashboard({
             </Tabs.Tab>
           ))}
         </Tabs.List>
+        {process.env.NODE_ENV === "development" && (
+          <Link href="/bets" className="tab bets-preview-link">BETS</Link>
+        )}
         <div className="account-controls">
           {session.admin ? (
             <button className="identity-button pressable" onClick={() => {

@@ -5,10 +5,6 @@ import { getReporterAccess } from "@/lib/auth";
 import { USERS } from "@/lib/users";
 
 export async function GET() {
-  if (process.env.NODE_ENV !== "development") {
-    return new Response(null, { status: 404 });
-  }
-
   const [template, access] = await Promise.all([
     readFile(join(process.cwd(), "app/bets/bets-prototype.html"), "utf8"),
     getReporterAccess().catch(() => null),
